@@ -52,10 +52,35 @@
         list.appendChild(b);
       }
     }
+    // Gebannte (in diesem Browser gemerkt) → Entbannen
+    const L = bans();
+    if (L.length) {
+      const h = document.createElement('div'); h.style.cssText = 'margin-top:10px;color:#e8b623;font-weight:bold'; h.textContent = '⛔ Gebannt'; list.appendChild(h);
+      for (const b of L) {
+        const r = document.createElement('div'); r.style.cssText = 'display:flex;align-items:center;gap:6px;margin:3px 0';
+        r.innerHTML = '<span style="flex:1;overflow:hidden;text-overflow:ellipsis"></span><button style="background:#2a7a3a;color:#fff;border:0;border-radius:5px;padding:4px 7px;cursor:pointer">✅ Entbannen</button>';
+        r.firstChild.textContent = b.name;
+        r.lastChild.onclick = e => { e.stopPropagation(); unban(b); };
+        list.appendChild(r);
+      }
+    }
+  }
+  function bans() { try { return JSON.parse(localStorage.getItem('kz_bans') || '[]'); } catch (e) { return []; } }
+  function saveBans(L) { try { localStorage.setItem('kz_bans', JSON.stringify(L.slice(0, 50))); } catch (e) {} }
+  function unban(b) {
+    fetch(CNT + 'hit/kz-spiel-q7x4/u' + b.bid).then(() => {
+      saveBans(bans().filter(x => x.bid !== b.bid));
+      box.querySelector('#admMsg').textContent = '✅ entbannt: ' + b.name + ' (gilt beim nächsten Neuladen der Seite)'; refresh();
+    }).catch(() => { box.querySelector('#admMsg').textContent = '❌ Entbannen fehlgeschlagen – Internet?'; });
   }
   function cmd(a, target, name) {
     if (typeof net === 'undefined' || !net.send) return;
-    net.send({ t: 'adm', a, target, c: code });
+    let bid = '';
+    if (a === 'ban') {   // Bann-Nummer merken → später entbannen
+      bid = Math.random().toString(36).slice(2, 10);
+      const L = bans(); L.unshift({ bid, name, t: Date.now() }); saveBans(L);
+    }
+    net.send({ t: 'adm', a, target, c: code, bid });
     const m = box.querySelector('#admMsg'); m.textContent = (a === 'kill' ? '💀 getötet: ' : '⛔ gebannt: ') + name;
     if (a === 'ban') sel = null;
   }
@@ -70,7 +95,7 @@
     else if (m.a === 'ban') {
       if (m.target === myId) return;   // Host kann sich nicht selbst bannen
       (H.banned = H.banned || new Set()).add(m.target);
-      sendTo(m.target, { t: 'banned' });
+      sendTo(m.target, { t: 'banned', bid: String(m.bid || '').slice(0, 16) });
       setTimeout(() => { const c = H.conns[m.target]; if (c) try { c.close(); } catch (e) {} hostDrop(m.target); }, 400);
       broadcast({ t: 'feed', msg: `⛔ ${p.name} wurde gebannt` });
     }
@@ -88,9 +113,17 @@
   if (isAdmin()) { loadTotal(); setInterval(loadTotal, 60000); }
   window.adminTotal = () => total;
   // ---- Gebannter Spieler ----
-  window.adminBanned = () => {
-    try { localStorage.setItem('kz_ban', '1'); } catch (e) {}
+  window.adminBanned = bid => {
+    try { localStorage.setItem('kz_ban', bid || '1'); } catch (e) {}
     alert('Du wurdest vom Admin gebannt.'); location.reload();
   };
-  window.isBannedHere = () => { try { return localStorage.getItem('kz_ban') === '1'; } catch (e) { return false; } };
+  window.isBannedHere = () => { try { return !!localStorage.getItem('kz_ban'); } catch (e) { return false; } };
+  // Beim Start: hat der Admin diesen Bann aufgehoben? (Bann-Nummer wurde online freigegeben)
+  (function () {
+    let bid = ''; try { bid = localStorage.getItem('kz_ban') || ''; } catch (e) {}
+    if (!bid || bid === '1') return;
+    fetch(CNT + 'get/kz-spiel-q7x4/u' + bid).then(r => r.ok ? r.json() : null).then(j => {
+      if (j && j.value > 0) { try { localStorage.removeItem('kz_ban'); } catch (e) {} }
+    }).catch(() => {});
+  })();
 })();

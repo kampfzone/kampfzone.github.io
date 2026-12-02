@@ -407,7 +407,7 @@ function updateBots(dt, now) {
 /* ---------- Client-Logik (läuft bei allen, auch beim Host) ---------- */
 const radarPing = {};
 function clientHandle(m) {
-  if (m.t === 'banned') { if (window.adminBanned) adminBanned(); return; }   // vom Admin gebannt (admin.js)
+  if (m.t === 'banned') { if (window.adminBanned) adminBanned(m.bid); return; }   // vom Admin gebannt (admin.js)
   if (m.t === 'vc') { if (window.vcRecv) vcRecv(m.id, m.d, m.o, m.r); return; }   // Sprachchat (voice.js)
   if (m.t === 'lad') { if (window.ladderRecv) ladderRecv(m.id, m.l); return; }   // gesetzte Leiter (ladder.js)
   if (m.t === 'welcome') {
