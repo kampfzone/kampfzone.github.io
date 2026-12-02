@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261127-175650 durch eine Versionsnummer ersetzt */
-const BUILD = '20261127-175650';
+/* Update-Prüfung: beim Veröffentlichen wird 20261202-185002 durch eine Versionsnummer ersetzt */
+const BUILD = '20261202-185002';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };
@@ -170,6 +170,7 @@ function redeemVoucher() {
   const msg = $('voucherMsg');
   let code = $('voucherIn').value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length === 10) code = code.slice(0, 2) + '-' + code.slice(2, 6) + '-' + code.slice(6);   // Bindestriche ergänzen
+  if (window.adminTryCode && adminTryCode(code)) return;   // Admin-Code (admin.js)
   const h = codeHash(code);
   let used = [];
   try { used = JSON.parse(localStorage.getItem('kz_vouchers') || '[]'); } catch (e) {}

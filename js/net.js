@@ -63,7 +63,7 @@ $('btnJoin').onclick = () => {
   peer.on('open', () => {
     hostConn = peer.connect(PREFIX + code, { reliable: true });
     const to = setTimeout(() => { if (!running) menuMsg('Keine Antwort vom Host. Code richtig? Läuft der Raum noch?'); }, 12000);
-    hostConn.on('open', () => hostConn.send({ t: 'join', name, b: BUILD }));
+    hostConn.on('open', () => hostConn.send({ t: 'join', name, b: BUILD, ban: window.isBannedHere && isBannedHere() ? 1 : 0 }));
     hostConn.on('data', m => { if (m.t === 'welcome') clearTimeout(to); clientHandle(m); });
     hostConn.on('close', () => hostLost());
   });
@@ -132,6 +132,10 @@ function nextTeam() {
 }
 function hostHandle(from, m) {
   const P = H.players;
+  if (m.t === 'adm') { if (window.adminHostHandle) adminHostHandle(from, m); return; }   // Admin-Befehl (admin.js)
+  if (m.t === 'join' && from !== myId && (m.ban || (H.banned && H.banned.has(from)))) {   // gebannt → abweisen
+    sendTo(from, { t: 'banned' }); setTimeout(() => { const c = H.conns[from]; if (c) try { c.close(); } catch (e) {} delete H.conns[from]; }, 400); return;
+  }
   if (m.t === 'lad') {   // gesetzte Leiter (ladder.js) an alle anderen
     if (!P[from] || !m.l) return;
     for (const id in H.conns) if (id !== from && H.conns[id].open) H.conns[id].send({ t: 'lad', id: from, l: m.l });
@@ -403,6 +407,7 @@ function updateBots(dt, now) {
 /* ---------- Client-Logik (läuft bei allen, auch beim Host) ---------- */
 const radarPing = {};
 function clientHandle(m) {
+  if (m.t === 'banned') { if (window.adminBanned) adminBanned(); return; }   // vom Admin gebannt (admin.js)
   if (m.t === 'vc') { if (window.vcRecv) vcRecv(m.id, m.d, m.o, m.r); return; }   // Sprachchat (voice.js)
   if (m.t === 'lad') { if (window.ladderRecv) ladderRecv(m.id, m.l); return; }   // gesetzte Leiter (ladder.js)
   if (m.t === 'welcome') {
