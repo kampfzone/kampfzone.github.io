@@ -35,7 +35,7 @@
     box.style.display = open ? 'block' : 'none'; if (!open) return;
     const P = (typeof world !== 'undefined' && world.players) || {};
     const ids = Object.keys(P), bots = ids.filter(id => /^bot/i.test(id) || /^\[BOT\]/.test(P[id].name || '')).length;
-    cnt.textContent = `Spieler im Raum: ${ids.length - bots} Menschen + ${bots} Bots`;
+    cnt.innerHTML = `Spieler im Raum: ${ids.length - bots} Menschen + ${bots} Bots<br>👥 Verschiedene Spieler insgesamt: <b>${window.adminTotal && adminTotal() != null ? adminTotal() : '…'}</b>`;
     list.innerHTML = '';
     for (const id of ids) {
       const p = P[id], me_ = id === myId;
@@ -75,6 +75,18 @@
       broadcast({ t: 'feed', msg: `⛔ ${p.name} wurde gebannt` });
     }
   };
+  // ---- Verschiedene Spieler insgesamt: jeder Browser zählt nur einmal (Zähler ohne persönliche Daten) ----
+  const CNT = 'https://abacus.jasoncameron.dev/', CNT_KEY = 'kz-spiel-q7x4/spieler';
+  let total = null;
+  (function countOnce() {
+    if (!/kampfzone\.github\.io$/.test(location.hostname)) return;   // nur die echte Seite zählt, nicht lokale Tests
+    let done = false; try { done = localStorage.getItem('kz_counted') === '1'; } catch (e) {}
+    if (done) return;
+    fetch(CNT + 'hit/' + CNT_KEY).then(r => r.json()).then(j => { total = j.value; try { localStorage.setItem('kz_counted', '1'); } catch (e) {} }).catch(() => {});
+  })();
+  function loadTotal() { fetch(CNT + 'get/' + CNT_KEY).then(r => r.json()).then(j => { total = j.value; }).catch(() => {}); }
+  if (isAdmin()) { loadTotal(); setInterval(loadTotal, 60000); }
+  window.adminTotal = () => total;
   // ---- Gebannter Spieler ----
   window.adminBanned = () => {
     try { localStorage.setItem('kz_ban', '1'); } catch (e) {}
