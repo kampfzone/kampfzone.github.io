@@ -466,7 +466,11 @@ function tryShoot(now) {
     if (me.ammo[me.weapon] === 0) setTimeout(startReload, 250);
     return;
   }
-  flashT = 0.05; flash.visible = true; flashMat.rotation = Math.random() * 6; flashLight.intensity = 2.5;
+  // Mehr Wucht: kurzes Kamerawackeln, Zoom-Ruck, größeres Mündungsfeuer
+  me.shake = Math.max(me.shake, Math.min(0.5, 0.12 + w.kick * 3) * aimS);
+  me.fovPunch = Math.min(6, (me.fovPunch || 0) + (1.5 + w.kick * 40) * aimS);
+  const fs = 0.45 * (0.9 + Math.random() * 0.6) * (w.pellets > 1 ? 1.4 : 1); flash.scale.set(fs, fs, 1);
+  flashT = 0.06; flash.visible = true; flashMat.rotation = Math.random() * 6; flashLight.intensity = 3.5;
   if (me.weapon === 1) me.pumpT = 0.55;
   else if (me.weapon === 2) me.boltT = 0.9;
   else if (!w.noShell && me.weapon !== 5 && me.weapon !== 8) ejectShell(vm.eject.getWorldPosition(new THREE.Vector3()), _r.clone().add(_u.clone().multiplyScalar(0.3)));
@@ -475,7 +479,9 @@ function tryShoot(now) {
 let hmTimer = 0;
 function showHitmarker(head) {
   const h = $('hitmarker'); h.classList.toggle('head', head); h.style.opacity = 1;
-  clearTimeout(hmTimer); hmTimer = setTimeout(() => h.style.opacity = 0, 140);
+  h.style.transition = 'none'; h.style.transform = head ? 'scale(1.6)' : 'scale(1.3)';
+  void h.offsetWidth; h.style.transition = ''; h.style.transform = 'scale(1)';
+  clearTimeout(hmTimer); hmTimer = setTimeout(() => h.style.opacity = 0, 180);
   sndHit(head);
 }
 
@@ -731,6 +737,7 @@ function updateLocal(dt, now) {
   } else me.deathT = 0;
   const targetFov = me.scoped && me.alive ? w.zoom : fovBase + (me.sprinting && me.alive && Math.hypot(me.vel.x, me.vel.z) > 8 ? 8 : 0) + (me.slideT > 0 ? 6 : 0);
   camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-18 * dt));
+  if (me.fovPunch > 0.01) { camera.fov += me.fovPunch * 0.35; me.fovPunch *= Math.exp(-14 * dt); }
   camera.updateProjectionMatrix();
   animateViewModel(dt, w);
 }

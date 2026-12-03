@@ -430,6 +430,7 @@
       <b>DUCK</b> ducken · <b>G</b> Granate · <b>MES</b> Messer · <b>R</b> nachladen · <b>⇄</b> Waffe · Handy <b>quer halten</b>
     </div>
     <div class="help padHelp">🎮 <b>Controller:</b> A drücken = Schnellspiel · Steuerkreuz/Stick = auswählen · B = zurück</div>
+    <div class="help" style="font-size:11px;opacity:.7">Credits: Soldaten-Modell „Soldier Full Tactical Gear“ von <a href="https://sketchfab.com/3d-models/soldier-full-tactical-gear-850593a8c7114c188395ba1849a66eb9" target="_blank" rel="noopener" style="color:inherit">DanlyVostok</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener" style="color:inherit">CC BY 4.0</a>), verkleinert</div>
   </div>
   <div id="menuNews">
     <h4>NEU</h4>
@@ -674,31 +675,33 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261202-185653"></script>
-<script src="js/lang.js?v=20261202-185653"></script>
+<script src="js/lang-en.js?v=20261203-184148"></script>
+<script src="js/lang.js?v=20261203-184148"></script>
 <script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}   // echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261202-185653"><\/script><script src="js/${m}-extra.js?v=20261202-185653"><\/script>`); }</script><script src="js/core.js?v=20261202-185653"></script>
-<script src="js/map-kreppendorf.js?v=20261202-185653"></script><script src="js/map.js?v=20261202-185653"></script>
-<script src="js/models.js?v=20261202-185653"></script>
-<script src="js/game.js?v=20261202-185653"></script>
-<script src="js/ladder.js?v=20261202-185653"></script>
-<script src="js/vehicles.js?v=20261202-185653"></script>
-<script src="js/net.js?v=20261202-185653"></script>
-<script src="js/admin.js?v=20261202-185653"></script>
-<script src="js/ui.js?v=20261202-185653"></script>
-<script src="js/jobs.js?v=20261202-185653"></script>
-<script src="js/gamepad.js?v=20261202-185653"></script>
-<script src="js/keybinds.js?v=20261202-185653"></script>
-<script src="js/tuning.js?v=20261202-185653"></script>
-<script src="js/gunshop.js?v=20261202-185653"></script>
-<script src="js/attach.js?v=20261202-185653"></script>
-<script src="js/boerse.js?v=20261202-185653"></script>
-<script src="js/grass.js?v=20261202-185653"></script>
-<script src="js/record.js?v=20261202-185653"></script>
-<script src="js/postfx.js?v=20261202-185653"></script>
-<script src="js/sfx.js?v=20261202-185653"></script>
-<script src="js/voice.js?v=20261202-185653"></script>
-<script src="js/crazy.js?v=20261202-185653"></script>
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261203-184148"><\/script><script src="js/${m}-extra.js?v=20261203-184148"><\/script>`); }</script><script src="js/core.js?v=20261203-184148"></script>
+<script src="js/map-kreppendorf.js?v=20261203-184148"></script><script src="js/map.js?v=20261203-184148"></script>
+<script src="js/models.js?v=20261203-184148"></script>
+<script src="js/game.js?v=20261203-184148"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="js/charmodel.js?v=20261203-184148"></script>
+<script src="js/ladder.js?v=20261203-184148"></script>
+<script src="js/vehicles.js?v=20261203-184148"></script>
+<script src="js/net.js?v=20261203-184148"></script>
+<script src="js/admin.js?v=20261203-184148"></script>
+<script src="js/ui.js?v=20261203-184148"></script>
+<script src="js/jobs.js?v=20261203-184148"></script>
+<script src="js/gamepad.js?v=20261203-184148"></script>
+<script src="js/keybinds.js?v=20261203-184148"></script>
+<script src="js/tuning.js?v=20261203-184148"></script>
+<script src="js/gunshop.js?v=20261203-184148"></script>
+<script src="js/attach.js?v=20261203-184148"></script>
+<script src="js/boerse.js?v=20261203-184148"></script>
+<script src="js/grass.js?v=20261203-184148"></script>
+<script src="js/record.js?v=20261203-184148"></script>
+<script src="js/postfx.js?v=20261203-184148"></script>
+<script src="js/sfx.js?v=20261203-184148"></script>
+<script src="js/voice.js?v=20261203-184148"></script>
+<script src="js/crazy.js?v=20261203-184148"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {
