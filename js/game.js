@@ -735,6 +735,7 @@ function updateLocal(dt, now) {
     camera.rotation.z = 0.55 * e;
     camera.rotation.x = me.pitch * (1 - e) + 0.25 * e;
   } else me.deathT = 0;
+  if (window.tpCam) tpCam(dt);   // Schulter-Ansicht (charmodel.js)
   const targetFov = me.scoped && me.alive ? w.zoom : fovBase + (me.sprinting && me.alive && Math.hypot(me.vel.x, me.vel.z) > 8 ? 8 : 0) + (me.slideT > 0 ? 6 : 0);
   camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-18 * dt));
   if (me.fovPunch > 0.01) { camera.fov += me.fovPunch * 0.35; me.fovPunch *= Math.exp(-14 * dt); }
@@ -804,7 +805,7 @@ function animateViewModel(dt, w) {
   py -= lower * 0.35; rx -= lower * 0.6;
   viewGun.position.set(px, py, pz);
   viewGun.rotation.set(rx, ry, rz);
-  viewGun.visible = me.alive && !(me.scoped && w.scope && camera.fov < 40) && lower < 0.85;
+  viewGun.visible = me.alive && !window.tpOn && !(me.scoped && w.scope && camera.fov < 40) && lower < 0.85;
   // Messer-Schwung
   viewKnife.visible = me.alive && me.knifeT > 0;
   if (viewKnife.visible) {

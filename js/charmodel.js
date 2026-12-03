@@ -107,9 +107,20 @@
     rotW(b.thL, right, a.hipL.rotation.x); rotW(b.thR, right, a.hipR.rotation.x);
     if (a.knees) { rotW(b.caL, right, a.knees[0].rotation.x); rotW(b.caR, right, a.knees[1].rotation.x); }
     // Oberkörper: Vorbeugen + Blick nach oben/unten
-    const lean = a.upper.rotation.x, pitch = a.pivot.rotation.x;
+    const riding = (a.flags & 8) > 0, rideAim = riding && (a.flags & 16) > 0;
+    if (riding) rotW(b.thL, fwd, -a.hipL.rotation.z);   // im Stand: linker Fuß zur Seite auf den Boden
+    // Oberkörper: Drehung in Zielrichtung (auf dem Moped), Vorbeugen, Blick nach oben/unten
+    rotW(b.waist, upV, a.upper.rotation.y);
+    const lean = a.upper.rotation.x, pitch = riding && !rideAim ? 0 : a.pivot.rotation.x;
     rotW(b.waist, right, lean * 0.6); rotW(b.sp1, right, lean * 0.4 + pitch * 0.25);
-    rotW(b.sp2, right, pitch * 0.25); rotW(b.head, right, pitch * 0.3);
+    rotW(b.sp2, right, pitch * 0.25); rotW(b.head, right, riding && !rideAim ? -lean * 0.8 : pitch * 0.3);
+    if (riding && !rideAim) {   // Hände an die Lenkergriffe (lenken mit)
+      tR.set(0.3, 1.38, -0.62); a.rideArms.localToWorld(tR);
+      tL.set(-0.3, 1.38, -0.62); a.rideArms.localToWorld(tL);
+      pole.copy(right).multiplyScalar(0.7).addScaledVector(upV, -0.6); ik(b.uaR, b.faR, b.hdR, tR, pole);
+      pole.copy(right).multiplyScalar(-0.7).addScaledVector(upV, -0.6); ik(b.uaL, b.faL, b.hdL, tL, pole);
+      return;
+    }
     // Arme an die Waffe (die echte Waffe hängt weiter am Ziel-Gelenk der alten Figur)
     const gp = gripOf(a.gunW >= 0 ? a.gunW : 0);
     tR.set(gp.g[0] + GO[0] + 0.01, gp.g[1] + GO[1] - 0.02, gp.g[2] + GO[2] + 0.07); a.pivot.localToWorld(tR);
@@ -133,11 +144,52 @@
     _upd(dt);
     for (const id in avatars) {
       const a = avatars[id], p = world.players[id]; if (!a.model || !p) continue;
-      const riding = (a.flags & 8) > 0, far = a.g.position.distanceTo(me.pos) > LOD_DIST;
-      const useOld = riding || far;
-      a.model.visible = !useOld; showOld(a, useOld);
-      if (!useOld && a.g.visible && !window.CHAR_NOPOSE) pose(a);
+      const far = a.g.position.distanceTo(me.pos) > LOD_DIST;
+      a.model.visible = !far; showOld(a, far);
+      if (!far && a.g.visible && !window.CHAR_NOPOSE) pose(a);
     }
+    // eigene Figur auf dem Moped (aus vehicles.js)
+    if (typeof myRider !== 'undefined' && myRider && myRider.model && myRider.g.visible) pose(myRider);
+  };
+
+  /* ======================= Schulter-Ansicht (wie GTA) – Taste H schaltet um ======================= */
+  let tp = false; try { tp = localStorage.getItem('kz_tp') === '1'; } catch (e) {}
+  let selfAv = null, camD = 0;
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'KeyH' || e.repeat || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+    tp = !tp; try { localStorage.setItem('kz_tp', tp ? '1' : '0'); } catch (er) {}
+    if (typeof showMsg === 'function') showMsg(tp ? 'Schulter-Ansicht an (H = aus)' : 'Ego-Ansicht (H = Schulter-Ansicht)');
+  });
+  const _cb = new THREE.Vector3(), _cr = new THREE.Vector3(), _ct = new THREE.Vector3();
+  window.tpCam = function (dt) {
+    const riding = typeof ride !== 'undefined' && ride.v >= 0;
+    const on = tp && me.alive && !riding && !me.scoped;
+    camD += ((on ? 1 : 0) - camD) * Math.min(1, dt * 10);
+    if (camD < 0.02) { window.tpOn = false; if (selfAv) selfAv.g.visible = false; return; }
+    if (!selfAv) {
+      const mp = world.players[myId] || {};
+      selfAv = makeAvatar({ id: '__self', name: '', color: mp.color || '#ffcc33', team: mp.team, w: me.weapon });
+      selfAv.label.visible = false; selfAv.parts.forEach(o => o.userData = {});
+    }
+    const a = selfAv;
+    a.g.visible = camD > 0.4;
+    a.g.position.set(me.pos.x, me.camY !== undefined ? me.camY : me.pos.y, me.pos.z);
+    a.g.rotation.y = me.yaw; a.pivot.rotation.x = me.pitch;
+    a.flags = (me.crouch ? 1 : 0) | (me.sneak ? 2 : 0);
+    a.kick = Math.max(a.kick || 0, me.kick || 0);
+    setAvatarGun(a, me.weapon);
+    a.parts.forEach(o => o.userData = {});
+    animateAvatar(a, dt);
+    if (a.model && a.g.visible) { a.model.visible = true; showOld(a, false); pose(a); }
+    window.tpOn = camD > 0.4; if (window.tpOn && typeof viewGun !== 'undefined') viewGun.visible = false;
+    // Kamera hinter die rechte Schulter, nicht durch Wände
+    const head = _ct.set(me.pos.x, (me.camY || me.pos.y) + (me.eyeH || 1.6) + 0.15, me.pos.z);
+    _cb.set(Math.sin(me.yaw) * Math.cos(me.pitch), -Math.sin(me.pitch), Math.cos(me.yaw) * Math.cos(me.pitch));
+    _cr.set(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
+    head.addScaledVector(_cr, 0.75 * camD);
+    let dist = 2.6;
+    if (typeof rayMap === 'function') { const hit = rayMap(head, _cb, dist + 0.3); if (hit) dist = Math.max(0.3, hit.dist - 0.3); }
+    camera.position.lerp(_ct.addScaledVector(_cb, dist * camD), camD);
   };
   window.charModelInfo = () => { const a = Object.values(avatars).find(x => x.model); return a && { bones: Object.keys(a.b), scale: SCALE, offy: OFFY }; };
 })();
