@@ -18,6 +18,7 @@ try { fovBase = parseFloat(localStorage.getItem('kz_fov')) || 75; } catch (e) {}
 
 function spawnAt(pos) {
   if (typeof ride !== 'undefined' && ride.v >= 0) exitRide(true);
+  if (typeof seat !== 'undefined') seat.v = -1;
   me.pos.set(pos[0], pos[1], pos[2]); me.vel.set(0, 0, 0);
   me.alive = true; me.hp = 100; me.ammo = WEAPONS.map(w => w.mag); me.reloading = 0;
   me.owned = WEAPONS.map((w, i) => i === START_WEAPON); me.weapon = START_WEAPON; me.scoped = false;
@@ -30,6 +31,7 @@ function spawnAt(pos) {
 }
 function die(killerName) {
   if (typeof ride !== 'undefined' && ride.v >= 0) exitRide(true);
+  if (typeof seat !== 'undefined') seat.v = -1;
   me.alive = false; me.scoped = false; me.trigger = false; streak = 0;
   $('centerBig').textContent = 'ELIMINIERT';
   $('centerSmall').textContent = killerName ? `von ${killerName} · Wiederbelebung in 3 Sekunden` : 'Wiederbelebung in 3 Sekunden';
@@ -412,7 +414,7 @@ function tryShoot(now) {
   if (tp) { const back = origin.distanceTo(mz); origin.addScaledVector(_f, Math.max(0, back - 0.3)); }   // nicht den eigenen Fahrer treffen
   if (w.rocket || w.gl) {   // Geschosse: Rakete fliegt gerade, Granate im Bogen (explodiert beim Aufprall)
     const aim = _f.clone().addScaledVector(_r, (Math.random() - 0.5) * w.spread).addScaledVector(_u, (Math.random() - 0.5) * w.spread).normalize();
-    if (w.rocket) fireRocket(mz.clone(), aim.multiplyScalar(70), true, me.weapon);
+    if (w.rocket) fireRocket(mz.clone(), aim.multiplyScalar(70), true, me.weapon, seat.v);   // Beifahrer trifft das eigene Fahrzeug nicht
     else {
       const v = aim.multiplyScalar(30).add(new THREE.Vector3(0, 2.2, 0)), id = myId + '-' + (nadeSeq++);
       startNade(id, mz.clone(), v, true, me.weapon);
@@ -657,6 +659,8 @@ function updateLocal(dt, now) {
     else { updateRide(dt); updateNades(dt); updateRockets(dt); flashT -= dt; if (flashT <= 0) { flash.visible = false; flashLight.intensity = 0; } return; }
   }
   if (me.alive) {
+    let len = 0;
+    if (!seatTick()) {   // als Beifahrer: kein Laufen, nur Umschauen und Schießen
     const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), rx = Math.cos(me.yaw), rz = -Math.sin(me.yaw);
     let iF = (keys.KeyW || keys.Gas ? 1 : 0) - (keys.KeyS ? 1 : 0), iR = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0), analog = 1;
     if (touchIn.mx || touchIn.my) {   // Handy-Joystick / Controller / Lenkrad: nur die benutzte Richtung ersetzen
@@ -665,7 +669,7 @@ function updateLocal(dt, now) {
       analog = Math.min(1, Math.hypot(iF, iR));
     }
     let wx = fx * iF + rx * iR, wz = fz * iF + rz * iR;
-    const len = Math.hypot(wx, wz);
+    len = Math.hypot(wx, wz);
     // Ducken: Taste gehalten (oder Rutschen). Aufstehen nur, wenn über dem Kopf Platz ist.
     const wantCrouch = keys.KeyC || keys.ControlLeft || me.slideT > 0;
     if (wantCrouch) me.crouch = true;
@@ -699,6 +703,7 @@ function updateLocal(dt, now) {
     moveBody(me, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt);
     if (wasAir && me.onGround && vyBefore < -7) { me.landT = Math.min(0.3, -vyBefore * 0.025); sndStep(Math.min(0.2, -vyBefore * 0.012)); }
     if (me.pos.y < -10) me.pos.set(0, 5, 0);
+    }
 
     // Timer der Animationen
     me.drawT = Math.max(0, me.drawT - dt); me.knifeT = Math.max(0, me.knifeT - dt); me.throwT = Math.max(0, me.throwT - dt);
@@ -727,7 +732,9 @@ function updateLocal(dt, now) {
   const strafe = ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * (me.alive ? 1 : 0);
   me.roll = (me.roll || 0) + ((-strafe * 0.012 + (me.slideT > 0 ? 0.07 : 0)) - (me.roll || 0)) * Math.min(1, dt * 8);
   camera.position.set(me.pos.x + rnd(-sh, sh), me.camY + me.eyeH - Math.sin(Math.min(1, me.landT / 0.3) * Math.PI) * 0.12 + rnd(-sh, sh), me.pos.z + rnd(-sh, sh));
-  camera.rotation.set(me.pitch + me.recoilP, me.yaw + me.recoilY, me.roll);
+  if (window.scopeSway) scopeSway(dt);   // Zielfernrohr: Schwanken / Luft anhalten (scope.js)
+  const _sw = window.SCOPE_SWAY || [0, 0];
+  camera.rotation.set(me.pitch + me.recoilP + _sw[0], me.yaw + me.recoilY + _sw[1], me.roll);
   if (!me.alive) {   // Todesanimation: zu Boden sinken und zur Seite kippen
     me.deathT = (me.deathT || 0) + dt;
     const k = Math.min(1, me.deathT / 0.7), e = 1 - (1 - k) * (1 - k);
@@ -805,7 +812,7 @@ function animateViewModel(dt, w) {
   py -= lower * 0.35; rx -= lower * 0.6;
   viewGun.position.set(px, py, pz);
   viewGun.rotation.set(rx, ry, rz);
-  viewGun.visible = me.alive && !window.tpOn && !(me.scoped && w.scope && camera.fov < 40) && lower < 0.85;
+  viewGun.visible = me.alive && !window.tpOn && !(me.scoped && w.scope && camera.fov < 40) && !(window.scopeOverlayOn && scopeOverlayOn()) && lower < 0.85;
   // Messer-Schwung
   viewKnife.visible = me.alive && me.knifeT > 0;
   if (viewKnife.visible) {

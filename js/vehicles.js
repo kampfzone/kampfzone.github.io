@@ -899,7 +899,41 @@ let myRider = null;
 
 // Gerade abgestiegen: dieses Moped gilt kurz als frei, auch wenn ein älteres Netzwerk-Update noch „besetzt“ meldet
 const rideLeft = { v: -1, t: 0 };
-const freeForMe = v => !v.d || v.d === myId && ride.v !== v.i || (rideLeft.v === v.i && performance.now() - rideLeft.t < 1500);
+const freeForMe = v => !v.d || v.d === myId && ride.v !== v.i || (rideLeft.v === v.i && performance.now() - rideLeft.t < 1500) || (v.d !== myId && (!v.p || v.p === myId));   // Fahrer drin → Beifahrerplatz frei?
+/* ---------- Beifahrer: sitzt mit drin, schaut und schießt selbst, lenkt aber nicht ---------- */
+const seat = { v: -1 };
+// Sitzplatz relativ zum Fahrzeug: [vorne, seitlich, hoch] (Füße des Beifahrers)
+const SEAT_OFS = { moped: [-0.62, 0, 0.32], car: [-0.15, 0.42, 0.05], tank: [-0.6, 0.5, 1.95], heli: [0.4, 0.55, 0.45], plane: [-1.3, 0, 0.95], gustav: [-2, 0, 2.4], jet: [-1.4, 0, 1.6] };
+function seatPos(v, out) {
+  const r = v.mesh.root, yaw = r.rotation.y, o = SEAT_OFS[v.ctype] || SEAT_OFS[v.kind] || SEAT_OFS.car;
+  out.set(r.position.x + Math.cos(yaw) * o[0] + Math.sin(yaw) * o[1], r.position.y + o[2], r.position.z - Math.sin(yaw) * o[0] + Math.cos(yaw) * o[1]);
+  return out;
+}
+// pro Bild (game.js): true = ich sitze, normale Laufsteuerung überspringen
+function seatTick() {
+  if (seat.v < 0) return false;
+  const v = vehicles[seat.v];
+  if (!v || v.wreck || !me.alive) { leaveSeat(true); return false; }
+  seatPos(v, me.pos); me.vel.set(0, 0, 0); me.onGround = true; me.crouch = true; me.h = 1.25; me.sprinting = false; me.sneak = false;
+  return true;
+}
+function startSeat(i) {
+  const v = vehicles[i]; if (!v || !me.alive) return;
+  if (ride.v >= 0) exitRide(true);
+  enterPending = 0; seat.v = i; me.scoped = false;
+  showMsg(`Beifahrer im ${VK[v.kind].name}!  Umschauen + schießen · ${kbK('ride')} = aussteigen`);
+}
+function leaveSeat(silent) {
+  if (seat.v < 0) return;
+  const v = vehicles[seat.v], i = seat.v; seat.v = -1; me.crouch = false;
+  if (!silent) net.send({ t: 'exit', v: i, ps: 1 });
+  if (v && me.alive) {   // seitlich neben dem Fahrzeug auf den Boden
+    const K = VK[v.kind], yaw = v.mesh.root.rotation.y, S = K.exitSide + 0.3;
+    const x = v.mesh.root.position.x + Math.sin(yaw) * S, z = v.mesh.root.position.z + Math.cos(yaw) * S;
+    me.pos.set(x, groundH(x, z, me.pos.y) + 0.05, z); me.vel.set(0, 0, 0);
+    if (!silent) sndThud(0.4);
+  }
+}
 function nearestFreeVehicle() {
   let best = -1, bd = 1e9;
   for (const v of vehicles) {
@@ -914,11 +948,12 @@ let enterPending = 0;
 function toggleRide() {
   if (!me.alive) return;
   if (ride.v >= 0) return exitRide();
+  if (seat.v >= 0) return leaveSeat();
   if (performance.now() - enterPending < 400) return;   // Anfrage läuft noch
   const i = nearestFreeVehicle();
   if (i < 0) {
     // Moped in der Nähe, aber besetzt?
-    const busy = vehicles.find(v => v.d && v.d !== myId && Math.hypot(v.x - me.pos.x, v.z - me.pos.z) < VK[v.kind].enter); if (busy) showMsg('Dieses Fahrzeug ist besetzt');
+    const busy = vehicles.find(v => v.d && v.p && v.d !== myId && Math.hypot(v.x - me.pos.x, v.z - me.pos.z) < VK[v.kind].enter); if (busy) showMsg('Dieses Fahrzeug ist besetzt');
     return;
   }
   const t0 = enterPending = performance.now();
@@ -1908,7 +1943,7 @@ function carSkids(dt) {
 function runOver(sp) {
   const now = performance.now();
   for (const id in world.players) {
-    if (id === myId || friendly(id)) continue;
+    if (id === myId || friendly(id) || vehicles[ride.v].p === id) continue;   // eigener Beifahrer
     const p = world.players[id]; if (!p.alive) continue;
     if (Math.hypot(p.x - ride.pos.x, p.z - ride.pos.z) > 2.1 || Math.abs(p.y - ride.pos.y) > 1.6) continue;
     if (now - (ride.runT[id] || 0) < 1000) continue;
@@ -2007,6 +2042,9 @@ function updateVehicles(dt) {
     m.root.userData.still = Math.abs(sig - (m.root.userData.sig === undefined ? NaN : m.root.userData.sig)) < 1e-7 ? (m.root.userData.still || 0) + 1 : 0;
     m.root.userData.sig = sig;
     if (rider && isCar) rider.g.visible = false;   // im Auto sitzt man drinnen
+    // Beifahrer (fremd): fest auf seinen Sitz setzen, Blickrichtung bleibt seine eigene
+    const pa = v.p && v.p !== myId && avatars[v.p];
+    if (pa && !v.wreck) { seatPos(v, pa.g.position); if (v.kind === 'car') pa.g.visible = false; }
     else if (rider) {   // fremder Fahrer kippt mit, Fuß runter im Stand, Hände am Lenker
       const [sf] = wheelieShift(wh, 0.6 - RIDER_BACK, RIDER_UP);
       rider.g.rotation.order = 'YXZ'; rider.g.rotation.x = wh * 0.9;

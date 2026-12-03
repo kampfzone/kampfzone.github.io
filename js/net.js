@@ -172,16 +172,19 @@ function hostHandle(from, m) {
     const v = vehicles[m.v], p = P[from];
     if (!v || !p || !p.alive) return;
     if (v.dead) return sendTo(from, { t: 'enterFail', r: 'wreck' });
-    if (v.d && v.d !== from) return sendTo(from, { t: 'enterFail', r: 'busy' });
+    const asPass = v.d && v.d !== from;   // Fahrer schon drin → als Beifahrer
+    if (asPass && v.p && v.p !== from) return sendTo(from, { t: 'enterFail', r: 'busy' });
     // Abstand: Host kennt die Position ~50 ms verzögert, darum auch die mitgeschickte Position gelten lassen (wenn plausibel)
     let dist = Math.hypot(p.x - v.x, p.z - v.z);
     if (m.p && Math.hypot(m.p[0] - p.x, m.p[2] - p.z) < 4) dist = Math.min(dist, Math.hypot(m.p[0] - v.x, m.p[2] - v.z));
     if (dist > (v.ctype === 'gustav' ? 14 : v.kind === 'tank' || v.kind === 'heli' || v.kind === 'plane' ? 5.2 : v.kind === 'car' ? 4.6 : 3.6)) return sendTo(from, { t: 'enterFail', r: 'far' });
-    for (const o of vehicles) if (o.d === from) o.d = 0;
+    for (const o of vehicles) { if (o.d === from) o.d = 0; if (o.p === from) o.p = 0; }
+    if (asPass) { v.p = from; sendTo(from, { t: 'entered', v: m.v, ps: 1 }); return; }
     v.d = from;
     sendTo(from, { t: 'entered', v: m.v });
   } else if (m.t === 'exit') {
     const v = vehicles[m.v];
+    if (v && m.ps) { if (v.p === from) v.p = 0; return; }
     if (v && v.d === from) { v.d = 0; v.lean = 0; if (m.s) { v.x = m.s[0]; v.y = m.s[1]; v.z = m.s[2]; v.yaw = m.s[3]; } }
   } else if (m.t === 'shot' || m.t === 'nade' || m.t === 'rkt') {
     m.id = from;
@@ -209,7 +212,7 @@ function hostHandle(from, m) {
     }
     // Raketen (Raketenwerfer, Panzer, Heli) sprengen Fahrzeuge: Panzer nach 3 Treffern, alles andere sofort
     if (wq === TANK_W || wq === HELI_W || wq === PLANE_W || isBomb || (WEAPONS[wq] && WEAPONS[wq].rocket)) for (const v of vehicles) {
-      if (v.dead || v.d === from) continue;   // Wrack / eigenes Fahrzeug
+      if (v.dead || v.d === from || v.p === from) continue;   // Wrack / eigenes Fahrzeug
       const Hh = VEH_HIT[v.kind] || VEH_HIT.car;
       if (o.distanceTo(new THREE.Vector3(v.x, v.y + Hh.h, v.z)) > Hh.r + (isBomb ? 5 : 2.6)) continue;
       if (isBomb) v.hits = (v.hits || 0) + 1;   // Bombe zählt doppelt (Panzer: 2 Bomben)
@@ -228,30 +231,33 @@ function destroyVehicle(v, by, w) {
   if (v.kind === 'heli' || v.kind === 'plane') v.y = groundH(v.x, v.z, v.y);   // Wrack stürzt ab
   broadcast({ t: 'vboom', v: v.i, o: [v.x, v.y, v.z], by, d: drv || 0 });
   if (drv) applyDamage(drv, 999, by, w, false);
-  v.d = 0; v.lean = 0;
+  if (v.p) applyDamage(v.p, 999, by, w, false);   // Beifahrer stirbt mit
+  v.d = 0; v.p = 0; v.lean = 0;
   setTimeout(() => {
     const s = MAP_VEHICLES[v.i]; if (!s) return;
     let sx = s.x, sz = s.z, syaw = s.yaw;
     if (v.kind === 'heli') { const p = heliFreeSpot(v.x, v.z); if (p) { sx = p[0]; sz = p[1]; syaw = v.yaw; } }   // Heli: neu an der Absturzstelle (am Boden)
-    v.x = sx; v.z = sz; v.y = groundH(sx, sz); v.yaw = syaw; v.lean = 0; v.d = 0; v.dead = 0; v.hits = 0;
+    v.x = sx; v.z = sz; v.y = groundH(sx, sz); v.yaw = syaw; v.lean = 0; v.d = 0; v.p = 0; v.dead = 0; v.hits = 0;
     broadcast({ t: 'vspawn', v: v.i, s: [v.x, v.y, v.z, v.yaw] });
   }, WRECK_TIME);
 }
 function hostDrop(id) {
   delete H.conns[id];
   const p = H.players[id];
-  for (const v of vehicles) if (v.d === id) v.d = 0;   // Moped wird frei
+  for (const v of vehicles) { if (v.d === id) v.d = 0; if (v.p === id) v.p = 0; }   // Moped wird frei
   if (p) { delete H.players[id]; broadcast({ t: 'feed', msg: `${p.name} hat das Spiel verlassen` }); }
 }
 function applyDamage(target, dmg, attacker, w, head) {
   const p = H.players[target], a = H.players[attacker];
   if (!p || !p.alive || H.ended || performance.now() < (p.prot || 0) || dmg <= 0) return;
   if (H.mode === 'tdm' && a && a !== p && a.team === p.team) return;   // kein Eigenbeschuss im Team
-  if (vehicles.some(v => v.d === target && (v.kind === 'tank' || v.kind === 'heli'))) dmg = Math.max(1, Math.round(dmg * (vehicles.some(v => v.d === target && v.kind === 'tank') ? 0.25 : 0.5)));   // Panzer/Heli schützen
+  const inV = v => v.d === target || v.p === target;
+  if (vehicles.some(v => inV(v) && (v.kind === 'tank' || v.kind === 'heli'))) dmg = Math.max(1, Math.round(dmg * (vehicles.some(v => inV(v) && v.kind === 'tank') ? 0.25 : 0.5)));   // Panzer/Heli schützen
   p.hp -= dmg; p.lastHit = performance.now();
   sendTo(target, { t: 'dmg', id: target, from: attacker });
   if (p.hp > 0) return;
   p.hp = 0; p.alive = false; p.d++;
+  for (const v of vehicles) if (v.p === target) v.p = 0;
   for (const v of vehicles) if (v.d === target) { v.d = 0; v.lean = 0; if (v.kind === 'heli' || v.kind === 'plane') v.y = groundH(v.x, v.z, v.y); }   // Fahrer fällt vom Moped, Heli landet
   if (a && a !== p) a.k++;
   const col = q => q ? (q.team >= 0 ? TEAM_COLORS[q.team] : q.color) : '#fff';
@@ -422,7 +428,9 @@ function clientHandle(m) {
   } else if (m.t === 'snap') {
     world.players = m.p;
     if (m.vh) m.vh.forEach((s, i) => {
-      const v = vehicles[i]; if (!v || i === ride.v) return;
+      const v = vehicles[i]; if (!v) return;
+      v.p = s[9] || 0;
+      if (i === ride.v) return;
       v.x = s[0]; v.y = s[1]; v.z = s[2]; v.yaw = s[3]; v.d = s[4] || 0; v.lean = s[5]; v.wh = s[6] || 0; v.st = s[7] || 0;
       if (s[8] !== undefined) { setWreck(v, s[8] === -1); v.hitsN = Math.max(0, s[8]); }   // Wrack / angeschossen (auch für später Beigetretene)
     });
@@ -430,7 +438,7 @@ function clientHandle(m) {
     if (m.tl !== undefined) world.timeLeft = m.tl;
     if (m.k) pickActive = Array.from(m.k, v => !!v);
   } else if (m.t === 'entered') {
-    startRide(m.v);
+    if (m.ps) startSeat(m.v); else { leaveSeat(true); startRide(m.v); }
   } else if (m.t === 'enterFail') {
     enterFailed(m.r);
   } else if (m.t === 'got') {
@@ -453,10 +461,11 @@ function clientHandle(m) {
   } else if (m.t === 'nade') {
     if (m.id !== myId) startNade(m.i, new THREE.Vector3(...m.o), new THREE.Vector3(...m.v), false, m.imp);
   } else if (m.t === 'rkt') {
-    if (m.id !== myId) fireRocket(new THREE.Vector3(...m.o), new THREE.Vector3(...m.v), false, m.w, vehicles.findIndex(x => x.d === m.id), m.tg >= 0 ? m.tg : -1);
+    if (m.id !== myId) fireRocket(new THREE.Vector3(...m.o), new THREE.Vector3(...m.v), false, m.w, vehicles.findIndex(x => x.d === m.id || x.p === m.id), m.tg >= 0 ? m.tg : -1);
   } else if (m.t === 'vboom') {   // Fahrzeug explodiert
     const v = vehicles[m.v]; if (!v) return;
     if (ride.v === m.v) exitRide(true);
+    if (seat.v === m.v) seat.v = -1;
     v.x = m.o[0]; v.y = m.o[1]; v.z = m.o[2]; v.d = 0; v.hitsN = 0;
     vehicleBoomFx(m.o); setWreck(v, true);
     if (m.by === myId) showMsg(`💥 ${VK[v.kind].name} zerstört!`);
@@ -526,8 +535,8 @@ function netTick(now) {
   const riding = ride.v >= 0;
   const msg = { t: 's', p: [+me.pos.x.toFixed(2), +me.pos.y.toFixed(2), +me.pos.z.toFixed(2)],
     r: riding ? [+(ride.yaw - Math.PI / 2).toFixed(3), riderAiming() ? +me.pitch.toFixed(3) : -0.3] : [+me.yaw.toFixed(3), +me.pitch.toFixed(3)],
-    w: me.weapon, f: riding ? 8 | (riderAiming() ? 16 : 0) : (me.crouch ? 1 : 0) | (me.sneak ? 2 : 0) | (me.sprinting ? 4 : 0) };
-  if (riding) msg.ay = +me.yaw.toFixed(3);   // Zielrichtung des Fahrers
+    w: me.weapon, f: riding ? 8 | (riderAiming() ? 16 : 0) : seat.v >= 0 ? 24 : (me.crouch ? 1 : 0) | (me.sneak ? 2 : 0) | (me.sprinting ? 4 : 0) };
+  if (riding || seat.v >= 0) msg.ay = +me.yaw.toFixed(3);   // Zielrichtung des Fahrers
   if (riding) msg.vs = [ride.v, +ride.pos.x.toFixed(2), +ride.pos.y.toFixed(2), +ride.pos.z.toFixed(2), +ride.yaw.toFixed(3), +ride.lean.toFixed(2), +(ride.wh || 0).toFixed(2), +(ride.st || 0).toFixed(2)];
   net.send(msg);
 }
@@ -544,6 +553,6 @@ setInterval(() => {
   world.timeLeft = tl;
   const r2 = n => Math.round(n * 100) / 100;
   const snap = { t: 'snap', p: H.players, k: pickActive.map(v => v ? 1 : 0), m: H.mode, tl,
-    vh: vehicles.map(v => [r2(v.x), r2(v.y), r2(v.z), r2(v.yaw), v.d || 0, r2(v.lean), v.d ? r2(v.wh || 0) : 0, v.d ? r2(v.st || 0) : 0, v.dead ? -1 : (v.hits || 0)]) };   // letzter Wert: -1 = Wrack, sonst Treffer
+    vh: vehicles.map(v => [r2(v.x), r2(v.y), r2(v.z), r2(v.yaw), v.d || 0, r2(v.lean), v.d ? r2(v.wh || 0) : 0, v.d ? r2(v.st || 0) : 0, v.dead ? -1 : (v.hits || 0), v.p || 0]) };   // [8]: -1 = Wrack, sonst Treffer · [9]: Beifahrer
   for (const id in H.conns) if (H.conns[id].open) H.conns[id].send(snap);
 }, 50);

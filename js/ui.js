@@ -103,8 +103,10 @@ function updateHUD(dt) {
     return;
   }
   hudSet('rideHint', 'html', ride.v >= 0 ? (ride.kind === 'car' ? (TOUCH ? `<b>AUSSTEIGEN</b> oben rechts` : `<b>${kbK('ride')}</b> aussteigen · <b>${kbK('gas')}</b> Gas · <b>${kbK('back')}</b> Bremse/rückwärts · <b>${kbK('left')}/${kbK('right')}</b> lenken · <b>${kbK('handbrake')}</b> Handbremse`) : TOUCH ? `<b>AUSSTEIGEN</b> oben rechts · <b>SPRUNG</b> Wheelie` : `<b>${kbK('ride')}</b> absteigen · <b>${kbK('gas')}</b> Gas · <b>${kbK('back')}</b> Bremse · <b>${kbK('left')}/${kbK('right')}</b> lenken · <b>${kbK('jump')}</b> Wheelie`)
+    : seat.v >= 0 ? `<b>${TOUCH ? 'EINSTEIGEN' : kbK('ride')}</b> – aussteigen (du bist Beifahrer)`
+    : near >= 0 && vehicles[near].d && vehicles[near].d !== myId ? `<b>${TOUCH ? 'EINSTEIGEN' : 'E'}</b> – als Beifahrer einsteigen`
     : near >= 0 ? `<b>${TOUCH ? 'EINSTEIGEN' : 'E'}</b> – ${({ car: 'ins Auto einsteigen', tank: 'in den Panzer steigen', heli: 'in den Helikopter steigen', plane: 'ins Flugzeug steigen' })[vehicles[near].kind] || 'auf das Moped steigen'}` : '');
-  hudSet('rideHint', 'display', ride.v >= 0 || near >= 0 ? 'block' : 'none');
+  hudSet('rideHint', 'display', ride.v >= 0 || near >= 0 || seat.v >= 0 ? 'block' : 'none');
   hudSet('speedo', 'display', ride.v >= 0 ? 'block' : 'none');
   if (ride.v >= 0) {
     const nit = ride.kind === 'car' && tuneOf(ride.ctype).nitro ? (ride.nitroT > 0 ? ' <small style="color:#4aa8ff">🔥 NITRO!</small>' : ride.nitroCd > 0 ? ` <small style="opacity:.6">🔥 ${Math.ceil(ride.nitroCd)} s</small>` : ` <small style="color:#7dff7a">🔥 ${TOUCH ? 'bereit' : kbK('nitro')}</small>`) : '';
