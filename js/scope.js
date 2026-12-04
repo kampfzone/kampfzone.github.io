@@ -32,7 +32,8 @@
     [[18, 13], [28, 10], [38, 8], [48, 6], [58, 4.5]].forEach(([y, w], i) => { s += L(-w, y, w, y, 0.8) + `<text x="${w + 2}" y="${y + 1.5}" font-size="4" fill="#000">${i + 4}</text>`; });
     return s;
   }
-  const RET = { sniper: [milDot(0.5), 30], x4: [chevron(), 24], x8: [milDot(0.35), 28] };   // Linsen-Radius in vmin: kleiner, drumherum bleibt das Bild sichtbar
+  const cross = () => L(-100, 0, 100, 0, 1.3) + L(0, -100, 0, 100, 1.3);   // nur ein schlichtes Kreuz
+  const RET = { sniper: [cross(), 30], x4: [cross(), 24], x8: [cross(), 28] };   // Linsen-Radius in vmin: kleiner, drumherum bleibt das Bild sichtbar
   let cur = '';
   function setMode(m) {
     if (m === cur) return; cur = m;
