@@ -10,6 +10,7 @@ const PAD_ACTIONS = [
   ['reload', 'Nachladen', 2], ['ride', 'Moped auf/ab', 3], ['nade', 'Granate', 4], ['knife', 'Messer', 5],
   ['sprint', 'Sprinten', 10], ['inspect', 'Waffe ansehen', 11], ['next', 'Nächste Waffe', 15], ['prev', 'Vorige Waffe', 14],
   ['shopW', 'Ladenwaffe', 12], ['inv', 'Inventar', 13], ['board', 'Punktestand', 8], ['pause', 'Pause', 9],
+  ['gearUp', 'Gang hoch (manuell)', -1], ['gearDown', 'Gang runter (manuell)', -1],
 ];
 // Achsen: [Schlüssel, Name, Aufforderung, erwartetes Vorzeichen, Standard-Achse (-1 = nicht belegt)]
 // Lenkrad: „Laufen links/rechts“ = Lenkrad drehen; Gas- und Bremspedal sind eigene (freiwillige) Achsen.
@@ -402,6 +403,17 @@ function padGame(gp, pressed, released, dt) {
   if (on('inv')) toggleInventory();
   if (on('board')) { $('board').classList.remove('hidden'); renderBoard(); } else if (off('board')) $('board').classList.add('hidden');
   if (on('pause')) { if (document.pointerLockElement) document.exitPointerLock(); setLocked(false); }
+  if (on('gearUp')) shiftGear(1);
+  if (on('gearDown')) shiftGear(-1);
+}
+// H-Schaltung (z. B. Arduino-Schaltknüppel): Taste 1–6 eines Zusatzgeräts = Gang 1–6, Taste 7 = R, keine Taste = Leerlauf
+function padHShifter() {
+  if (GBX.mode !== 2 || !gbxActive()) return;
+  const dev = realPads().filter(p => !isStdPad(p) && p.buttons.length >= 6);
+  if (!dev.length) return;
+  let hg = 0;
+  for (const p of dev) { for (let k = 0; k < 6; k++) if (p.buttons[k].pressed) hg = k + 1; if (p.buttons[6] && p.buttons[6].pressed) hg = -1; }
+  if (hg !== (ride.gear || 0)) shiftGear(0, hg);
 }
 
 // Lenkrad & Co. (kein normaler Controller) beim ersten Erkennen automatisch einrichten: erste Achse = Lenken
@@ -430,7 +442,8 @@ function pollGamepad(dt) {
     if (PAD.listenT <= 0) { stopListen(); showPadToast('Abgebrochen (keine Eingabe)'); }
   }
   if (!gp) return;
-  const cur = gp.buttons.map(x => !!(x.pressed || x.value > 0.35));
+  if (running && locked) padHShifter();
+  const cur =gp.buttons.map(x => !!(x.pressed || x.value > 0.35));
   const pressed = i => cur[i] && !PAD.prev[i], released = i => !cur[i] && PAD.prev[i];
   if (cur.some(Boolean) || gp.axes.slice(0, 4).some(a => Math.abs(a) > 0.3)) {
     PAD.lastUse = performance.now();

@@ -24,6 +24,16 @@ function renderKbCfg() {
 }
 function kbAssign(code, label) {
   const L = KBL.listen; if (!L) return;
+  if (code && (L.a === 'gearUp' || L.a === 'gearDown')) {   // Schalt-Taste schon belegt? Nachfragen
+    const other = KB_ACTIONS.filter(a => a[0] !== L.a && KB[a[0]].includes(code));
+    if (other.length) {
+      const nm = label || kbName(code);
+      const txt = other.some(a => a[0] === 'ride')
+        ? `${nm} ist schon „Ein-/Aussteigen“.\n\nOK = trotzdem nehmen: im Auto schaltet ${nm} kurz gedrückt, und zum Aussteigen ${nm} lange gedrückt halten.\nAbbrechen = andere Taste wählen.`
+        : `${nm} ist schon belegt mit: ${other.map(a => a[1]).join(', ')}.\n\nOK = trotzdem nehmen (dann macht die Taste beides).\nAbbrechen = andere Taste wählen.`;
+      if (!confirm(txt)) { KBL.t = performance.now(); renderKbCfg(); return; }
+    }
+  }
   KB[L.a][L.slot] = code;
   if (label) KB_LABEL[code] = label;
   KBL.listen = null; saveKB(); renderKbCfg();
@@ -54,6 +64,16 @@ document.addEventListener('wheel', e => {
   e.preventDefault(); e.stopImmediatePropagation();
   kbAssign(e.deltaY > 0 ? 'WheelDown' : 'WheelUp', '');
 }, { capture: true, passive: false });
-$('btnKbCfg').onclick = () => { KBL.listen = null; renderKbCfg(); $('kbCfg').classList.remove('hidden'); };
+// Optionen → Schalten: Automatik (Standard) / Manuell / Manuell + H-Schaltung
+const GBX_TXT = ['Automatik', 'Manuell (Tasten selbst belegen)', 'Manuell + H-Schaltung (Controller-Tasten 1–6 = Gang)'];
+function renderGbxBtn() { $('btnGear').textContent = '🕹️ Schalten (Auto): ' + GBX_TXT[GBX.mode]; }
+$('btnGear').onclick = () => {
+  GBX.mode = (GBX.mode + 1) % 3; saveGbx(); renderGbxBtn();
+  if (ride.v >= 0) { ride.gear = GBX.mode === 2 ? 0 : 1; ride.shiftT = 0; }
+  if (GBX.mode === 1 && !KB.gearUp.some(Boolean) && !KB.gearDown.some(Boolean))
+    showMsg('Manuell schalten: lege jetzt unter „Tastatur & Maus anpassen“ Tasten für „Gang hoch“ und „Gang runter“ fest (z. B. E und Q).');
+};
+renderGbxBtn();
+$('btnKbCfg').onclick =() => { KBL.listen = null; renderKbCfg(); $('kbCfg').classList.remove('hidden'); };
 $('kbClose').onclick = () => { KBL.listen = null; $('kbCfg').classList.add('hidden'); };
 $('kbReset').onclick = () => { KB = KB_DEFAULT(); KB_LABEL = {}; KBL.listen = null; saveKB(); renderKbCfg(); };

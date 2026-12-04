@@ -29,7 +29,7 @@ function carStats(K) {
   if (STAT_CACHE[key]) return STAT_CACHE[key];
   const save = {}; for (const k of SAVE_KEYS) save[k] = ride[k];
   const pos = ride.pos.clone(), vel = ride.vel.clone();
-  Object.assign(ride, { cvx: 0, cvz: 0, yaw: 0, yawRate: 0, steerS: 0, ax: 0, wspin: 0, wR: 0, gasS: 1, carK: K, nitroT: 0 });
+  Object.assign(ride, { cvx: 0, cvz: 0, yaw: 0, yawRate: 0, steerS: 0, ax: 0, wspin: 0, wR: 0, gasS: 1, carK: K, nitroT: 0, _stat: true });   // Fahrwerte immer mit Automatik
   const dt = 1 / 30; let t100 = 0, t200 = 0, t = 0, vmax = 0;
   for (let i = 0; i < 30 * 45; i++) {
     carDrive(dt, (ride.wspin || 0) > 0.3 ? 0.55 : 1, 0, false, true); t += dt;   // wie mit Launch-Control: Gas dosiert, damit die Räder nicht nur durchdrehen
@@ -40,7 +40,7 @@ function carStats(K) {
   // Bremsweg aus 100 km/h
   Object.assign(ride, { cvx: 27.78, cvz: 0, yaw: 0, yawRate: 0, wR: 27.78, gasS: 0 });
   let br = 0; for (let i = 0; i < 30 * 10; i++) { carDrive(dt, -1, 0, false, true); const u = Math.hypot(ride.cvx, ride.cvz); br += u * dt; if (u < 0.3) break; }
-  for (const k of SAVE_KEYS) ride[k] = save[k]; ride.pos.copy(pos); ride.vel.copy(vel);
+  for (const k of SAVE_KEYS) ride[k] = save[k]; ride._stat = false; ride.pos.copy(pos); ride.vel.copy(vel);
   return (STAT_CACHE[key] = { ps: Math.round(K.P / 735.5), t100: t100 || 99, t200: t200 || 99, vmax: Math.round(vmax * 3.6), brake: Math.round(br), grip: (K.muR + K.muF) / 2 });
 }
 // Vorschau: was bringt die nächste Stufe?

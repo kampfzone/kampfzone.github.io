@@ -110,7 +110,14 @@ function updateHUD(dt) {
   hudSet('speedo', 'display', ride.v >= 0 ? 'block' : 'none');
   if (ride.v >= 0) {
     const nit = ride.kind === 'car' && tuneOf(ride.ctype).nitro ? (ride.nitroT > 0 ? ' <small style="color:#4aa8ff">🔥 NITRO!</small>' : ride.nitroCd > 0 ? ` <small style="opacity:.6">🔥 ${Math.ceil(ride.nitroCd)} s</small>` : ` <small style="color:#7dff7a">🔥 ${TOUCH ? 'bereit' : kbK('nitro')}</small>`) : '';
-    hudSet('speedo', 'html', `${Math.round(Math.abs(ride.speed) * 3.6)}<small>km/h</small>${nit}`);
+    let gb = '';
+    if (ride.kind === 'car' && gbxActive()) {   // manuell: Gang + Drehzahlbalken
+      const f = Math.max(0, Math.min(1, (ride.rpm || RPM_IDLE) / RPM_MAX)), col = f > 0.9 ? '#ff4a3a' : f > 0.75 ? '#ffcc33' : '#7dff7a';
+      gb = ` <span style="display:inline-block;vertical-align:middle;margin-left:8px;text-align:center"><b style="font-size:1.1em;color:${ride.shiftT > 0 ? '#aaa' : '#fff'}">${gearName(ride.gear || 0)}</b>`
+        + `<span style="display:block;width:70px;height:7px;background:rgba(255,255,255,.15);border-radius:4px;overflow:hidden"><span style="display:block;height:100%;width:${(f * 100).toFixed(0)}%;background:${col}"></span></span>`
+        + `<small style="display:block;font-size:10px">${Math.round((ride.rpm || 0) / 100) * 100} U/min</small></span>`;
+    }
+    hudSet('speedo', 'html', `${Math.round(Math.abs(ride.speed) * 3.6)}<small>km/h</small>${gb}${nit}`);
   }
 }
 

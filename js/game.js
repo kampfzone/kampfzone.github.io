@@ -253,6 +253,7 @@ const KB_ACTIONS = [
   ['trackStart', 'Zur Startlinie (Rennstrecke)', ['KeyT', ''], null],
   ['tune', 'Tuning-Menü (im Auto)', ['KeyU', ''], null],
   ['nitro', 'Nitro zünden (im Auto)', ['KeyN', ''], null],
+  ['gearUp', 'Gang hoch (Auto, bei „Schalten: Manuell“)', ['', ''], null], ['gearDown', 'Gang runter (Auto, bei „Schalten: Manuell“)', ['', ''], null],
   ['talk', 'Sprachchat: Mikro an/aus', ['KeyB', ''], 'Talk'],
   ['map', 'Minikarte größer/kleiner', ['KeyM', ''], null],
   ['bigmap', 'Ganze Karte (alle Spieler)', ['KeyK', ''], null],
@@ -309,6 +310,8 @@ function kbDown(a, repeat) {
   else if (a === 'trackStart') trackToStart();
   else if (a === 'tune') openTuning();
   else if (a === 'nitro') useNitro();
+  else if (a === 'gearUp') shiftGear(1);
+  else if (a === 'gearDown') shiftGear(-1);
 }
 function kbUp(a) {
   if (KB_HOLD[a]) keys[KB_HOLD[a]] = false;
@@ -325,9 +328,15 @@ document.addEventListener('keydown', e => {
   const code = kbCode(e), acts = kbActionsFor(code);
   if (!acts.length) return;
   e.preventDefault();   // z. B. Tab, Strg, „/“ (sonst öffnet Firefox die Schnellsuche)
+  // Taste ist Schalten UND Ein-/Aussteigen (z. B. E): im Auto kurz = schalten, lang halten = aussteigen
+  if (acts.includes('ride') && (acts.includes('gearUp') || acts.includes('gearDown')) && typeof gbxActive === 'function' && gbxActive()) {
+    acts.splice(acts.indexOf('ride'), 1);
+    if (!e.repeat) { clearTimeout(KBL.rideHold); KBL.rideHold = setTimeout(() => { KBL.rideHold = 0; if (gbxActive()) kbDown('ride', false); }, 650); }
+  } else if (acts.includes('ride')) for (const g of ['gearUp', 'gearDown']) if (acts.includes(g)) acts.splice(acts.indexOf(g), 1);   // beim Einsteigen nicht gleich schalten
   for (const a of acts) kbDown(a, e.repeat);
 });
-document.addEventListener('keyup', e => { for (const a of kbActionsFor(kbCode(e))) kbUp(a); if (e.code === 'Digit7' || e.code === 'NumpadDivide') for (const a of kbActionsFor('Slash')) kbUp(a); });
+document.addEventListener('keyup', e => { if (KB.ride.includes(kbCode(e))) { clearTimeout(KBL.rideHold); KBL.rideHold = 0; }
+for (const a of kbActionsFor(kbCode(e))) kbUp(a); if (e.code === 'Digit7' || e.code === 'NumpadDivide') for (const a of kbActionsFor('Slash')) kbUp(a); });
 document.addEventListener('mousedown', e => {
   if (KBL.listen || !locked) return;
   const acts = kbActionsFor('Mouse' + e.button);

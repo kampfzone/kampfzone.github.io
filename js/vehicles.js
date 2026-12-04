@@ -1035,7 +1035,7 @@ function startRide(i) {
   engineSound(true);
   if (v.kind === 'car') {
     ride.ctype = v.ctype || 'drift'; ride.carK = carParams(ride.ctype);
-    applyLook(v, ride.ctype); ride.nitroT = 0; ride.nitroCd = 0;
+    applyLook(v, ride.ctype); ride.nitroT = 0; ride.nitroCd = 0; ride.gear = 1; ride.shiftT = 0; ride.rpm = RPM_IDLE;
     const ct = CAR_TYPES[ride.ctype];
     showMsg(TOUCH ? ct.name : `${ct.name}: ${ct.info}  ·  ${kbK('tune')} = Tuning`);   // Handy: kurz halten
   } else if (v.kind === 'tank' && v.ctype === 'gustav') { ride.ctype = 'gustav'; ride.turret = 0; ride.barrelP = 0.35; showMsg(TOUCH ? 'SCHWERER GUSTAV!  Zielen = Rohr · FEUER = Riesengranate' : 'SCHWERER GUSTAV!  Maus = Rohr richten · Linksklick = Riesengranate (Bogenschuss) · W/S fahren · A/D lenken = neue Schienen legen · E aussteigen'); }
@@ -1748,6 +1748,31 @@ function rearTire(wR, u, vyR, Fz, mu, BR = CARP.BR) {
   return [F * sx / s, -F * sy * 1.15 / s];
 }
 const pacejka = (alpha, Fz, mu, B) => -mu * Fz * Math.sin(CARP.C * Math.atan(B * alpha));
+/* ---------- Manuelle Schaltung (Optionen → „Schalten“). 0 = Automatik (Standard), 1 = Manuell (Tasten), 2 = Manuell + H-Schaltung (Controller-Tasten 1–6 = Gang)
+   Gänge: -1 = R, 0 = N, 1…6. Drehzahl = Raddrehzahl × Übersetzung; Begrenzer; zu hoher Gang = wenig Zug; kurz kein Antrieb beim Schalten. */
+const GBX = (() => { let s = null; try { s = JSON.parse(localStorage.getItem('kz_gear') || 'null'); } catch (e) {} return { mode: (s && s.mode) || 0 }; })();
+const saveGbx = () => { try { localStorage.setItem('kz_gear', JSON.stringify({ mode: GBX.mode })); } catch (e) {} };
+const GEAR_R = [0.3, 0.45, 0.6, 0.74, 0.87, 1], RPM_IDLE = 900, RPM_MAX = 7200;
+const gbxActive = () => GBX.mode > 0 && ride.v >= 0 && ride.kind === 'car';
+const gearName = g => g < 0 ? 'R' : g === 0 ? 'N' : String(g);
+function shiftGear(d, direct) {
+  if (!gbxActive()) return;
+  const g = ride.gear || 0, n = direct !== undefined ? direct : Math.max(-1, Math.min(6, g + d));
+  if (n === g) return;
+  ride.gear = n; ride.shiftT = n === 0 ? 0 : 0.22;
+  if (typeof sndClick === 'function') sndClick(0.05, 1.4);
+}
+function gearDrive(K, gas, wR, u) {
+  const g = ride.gear || 0;
+  if (g === 0 || ride.shiftT > 0) return 0;   // Leerlauf / gerade am Schalten
+  if (g < 0) return gas && u > -12 ? -gas * 4200 : 0;
+  const nb = ride.nitroT > 0 ? 1.65 : 1, top = K.rev * GEAR_R[g - 1] * (nb > 1 ? 1.2 : 1), x = Math.max(0, wR) / top;
+  if (x >= 1) return 0;   // Begrenzer
+  if (!gas) return -0.07 * K.Fmax * x / GEAR_R[g - 1];   // Motorbremse
+  const lo = g === 1 ? 0.8 : g === 2 ? 0.5 : 0.22;   // Anfahren: Kupplung schleift im 1./2. Gang, in hohen Gängen kaum Kraft
+  const pc = lo + (1 - lo) * Math.sin(Math.min(1, x / 0.85) * Math.PI / 2);   // wenig Kraft bei niedriger Drehzahl
+  return gas * nb * pc * Math.min(K.Fmax * Math.sqrt(GEAR_R[0] / GEAR_R[g - 1]), K.P / Math.max(wR, 4));
+}
 function carDrive(dt, thr, steerIn, hand, analog) {
   // Tastatur: Gas kommt weich (statt sofort 100 %), damit sich ein Drift ruhiger halten lässt
   const g0 = Math.max(0, thr);
@@ -1757,7 +1782,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   // Fahrzeug-Koordinaten: u = vorwärts, vy = nach links, r = Gierrate (links positiv)
   let u = ride.cvx * fx() + ride.cvz * fz(), vy = -(ride.cvx * Math.sin(ride.yaw) + ride.cvz * Math.cos(ride.yaw)), r = ride.yawRate || 0;
   let ax = ride.ax || 0, wheelspin = 0, wR = ride.wR === undefined ? u : ride.wR;
-  const N = Math.max(2, Math.ceil(dt / 0.006)), h = dt / N;
+  const N = Math.max(2, Math.ceil(dt / 0.006)), h = dt / N, man = GBX.mode > 0 && !ride._stat;
   if (analog) steerIn = Math.sign(steerIn) * Math.pow(Math.abs(steerIn), 0.7);   // Lenkrad: kleine Ausschläge wirken schon spürbar
   ride.steerS += (steerIn - ride.steerS) * Math.min(1, (analog ? 20 : 7) * dt);
   for (let k = 0; k < N; k++) {
@@ -1776,6 +1801,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
     let FxF = 0, drive = 0, brakeR = 0;
     const capR = K.muR * FzR;
     if (brakeIn && u > 0.5) { const Fb = brakeIn * K.brake * W, rb = K.brakeRear || 0.35; FxF = -Fb * (1 - rb); brakeR = Fb * rb; }   // Bremskraftverteilung vorne/hinten
+    else if (man) { drive = gearDrive(K, gas, wR, u); if (brakeIn) brakeR = brakeIn * K.brake * W * 0.4; }   // manuell: S bremst nur (rückwärts = Gang R)
     else if (brakeIn) drive = u > -12 ? -brakeIn * 4200 : 0;   // rückwärts
     else if (gas) { const nb = ride.nitroT > 0 ? 1.65 : 1; drive = wR > K.rev * (nb > 1 ? 1.2 : 1) ? 0 : gas * nb * Math.min(K.Fmax, K.P / Math.max(Math.abs(wR), 4)); }   // Nitro: mehr Schub und Drehzahl
     if (K.tc && gas && wR - u > 0.08 * Math.max(Math.abs(u), 3)) drive *= 1 - K.tc;   // Traktionskontrolle (Rennwagen): Gas weg, wenn die Räder durchdrehen
@@ -1820,6 +1846,14 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   const sx = Math.sin(ride.yaw), sz = Math.cos(ride.yaw);
   ride.cvx = fx() * u - sx * vy; ride.cvz = fz() * u - sz * vy;
   ride.yawRate = r; ride.ax = ax; ride.wspin = wheelspin; ride.wR = wR;
+  if (man) {   // Drehzahl für Anzeige und Motorsound
+    ride.shiftT = Math.max(0, (ride.shiftT || 0) - dt);
+    const g = ride.gear || 0, top = K.rev * (g > 0 ? GEAR_R[g - 1] : 0.3) * (ride.nitroT > 0 ? 1.2 : 1);
+    const free = RPM_IDLE + (RPM_MAX * 0.97 - RPM_IDLE) * gas;   // ausgekuppelt: Motor dreht frei hoch
+    const want = g === 0 || ride.shiftT > 0 ? free : Math.max(RPM_IDLE * (1 + gas * 1.4), RPM_MAX * Math.min(1, Math.abs(wR) / top));
+    ride.rpm = (ride.rpm || RPM_IDLE) + (want - (ride.rpm || RPM_IDLE)) * Math.min(1, (g === 0 || ride.shiftT > 0 ? 5 : 18) * dt);
+    if (ride.rpm > RPM_MAX * 0.985 && gas) ride.rpm -= 350 * Math.random();   // Begrenzer stottert
+  }
   const speed = Math.hypot(u, vy);
   ride.onRoad = carOnRoad(ride.pos.x, ride.pos.z);
   ride.vel.x = ride.cvx; ride.vel.z = ride.cvz;
@@ -2160,7 +2194,7 @@ function engineSound(on, speed = 0, thr = 0, kind = 'moped', squeal = false) {
     return;
   }
   // Auto: Gänge – die Drehzahl fällt bei jedem Gangwechsel wieder ab
-  const rpm = car ? (sp % 8.5) / 8.5 + Math.min(1, sp / 30) * 0.4 : 0;
+  const rpm = car ? (gbxActive() && ride.rpm ? (ride.rpm - RPM_IDLE) / (RPM_MAX - RPM_IDLE) * 1.3 : (sp % 8.5) / 8.5 + Math.min(1, sp / 30) * 0.4) : 0;   // manuell: echte Drehzahl
   eng.o.frequency.setTargetAtTime(car ? 32 + rpm * 46 + thr * 8 : 38 + sp * 7 + thr * 14, t, 0.08);
   eng.o2.frequency.setTargetAtTime(car ? 10 + rpm * 14 : 14 + sp * 2.2 + thr * 5, t, 0.08);
   eng.f.frequency.setTargetAtTime(car ? 320 + rpm * 420 + thr * 260 : 600 + sp * 80 + thr * 500, t, 0.1);
