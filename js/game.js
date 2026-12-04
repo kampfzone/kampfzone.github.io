@@ -254,6 +254,7 @@ const KB_ACTIONS = [
   ['tune', 'Tuning-Menü (im Auto)', ['KeyU', ''], null],
   ['nitro', 'Nitro zünden (im Auto)', ['KeyN', ''], null],
   ['gearUp', 'Gang hoch (Auto, bei „Schalten: Manuell“)', ['', ''], null], ['gearDown', 'Gang runter (Auto, bei „Schalten: Manuell“)', ['', ''], null],
+  ...['1', '2', '3', '4', '5', '6', 'R'].map(n => ['gear' + n, `H-Schaltung: Gang ${n}`, ['', ''], null]),
   ['talk', 'Sprachchat: Mikro an/aus', ['KeyB', ''], 'Talk'],
   ['map', 'Minikarte größer/kleiner', ['KeyM', ''], null],
   ['bigmap', 'Ganze Karte (alle Spieler)', ['KeyK', ''], null],
@@ -312,9 +313,11 @@ function kbDown(a, repeat) {
   else if (a === 'nitro') useNitro();
   else if (a === 'gearUp') shiftGear(1);
   else if (a === 'gearDown') shiftGear(-1);
+  else if (/^gear[1-6R]$/.test(a)) shiftGear(0, a[4] === 'R' ? -1 : +a[4]);   // H-Schaltung: Gang direkt wählen
 }
 function kbUp(a) {
   if (KB_HOLD[a]) keys[KB_HOLD[a]] = false;
+  if (/^gear[1-6R]$/.test(a) && GBX.mode === 2 && ride.gear === (a[4] === 'R' ? -1 : +a[4])) shiftGear(0, 0);   // H-Modus: Taste los = Leerlauf
   if (a === 'forward') me.sprintTap = false;
   else if (a === 'board') $('board').classList.add('hidden');
   else if (a === 'fire') me.trigger = false;

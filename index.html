@@ -398,6 +398,7 @@
     <select id="diffIn"><option value="easy">🟢 Leicht – reagieren langsam, treffen selten</option><option value="normal">🟡 Normal</option><option value="hard">🟠 Schwer – schnell und treffsicher</option><option value="pro">🔴 Profi – fast keine Fehler</option></select>
     <button id="btnQuick" class="bigPlay">▶ SCHNELLSPIEL GEGEN BOTS</button>
     <button id="btnInstall" class="sec hidden" style="margin-top:8px">📲 Als App installieren</button>
+    <button class="sec" style="margin-top:8px" onclick="window.open('https://raw.githack.com/luissuperchecker-source/kz/a37d67e/index.html','_blank')">🕰️ Erste Version spielen (6.11.2026)</button>
     <div class="card">
       <h3>MIT FREUNDEN SPIELEN</h3>
       <div class="row">
@@ -676,34 +677,34 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261204-201203"></script>
-<script src="js/lang.js?v=20261204-201203"></script>
+<script src="js/lang-en.js?v=20261204-205418"></script>
+<script src="js/lang.js?v=20261204-205418"></script>
 <script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}   // echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261204-201203"><\/script><script src="js/${m}-extra.js?v=20261204-201203"><\/script>`); }</script><script src="js/core.js?v=20261204-201203"></script>
-<script src="js/map-kreppendorf.js?v=20261204-201203"></script><script src="js/bunker.js?v=20261204-201203"></script><script src="js/map.js?v=20261204-201203"></script>
-<script src="js/models.js?v=20261204-201203"></script>
-<script src="js/game.js?v=20261204-201203"></script>
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261204-205418"><\/script><script src="js/${m}-extra.js?v=20261204-205418"><\/script>`); }</script><script src="js/core.js?v=20261204-205418"></script>
+<script src="js/map-kreppendorf.js?v=20261204-205418"></script><script src="js/bunker.js?v=20261204-205418"></script><script src="js/map.js?v=20261204-205418"></script>
+<script src="js/models.js?v=20261204-205418"></script>
+<script src="js/game.js?v=20261204-205418"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/charmodel.js?v=20261204-201203"></script>
-<script src="js/ladder.js?v=20261204-201203"></script>
-<script src="js/vehicles.js?v=20261204-201203"></script>
-<script src="js/net.js?v=20261204-201203"></script>
-<script src="js/admin.js?v=20261204-201203"></script>
-<script src="js/scope.js?v=20261204-201203"></script>
-<script src="js/ui.js?v=20261204-201203"></script>
-<script src="js/jobs.js?v=20261204-201203"></script>
-<script src="js/gamepad.js?v=20261204-201203"></script>
-<script src="js/keybinds.js?v=20261204-201203"></script>
-<script src="js/tuning.js?v=20261204-201203"></script>
-<script src="js/gunshop.js?v=20261204-201203"></script>
-<script src="js/attach.js?v=20261204-201203"></script>
-<script src="js/boerse.js?v=20261204-201203"></script>
-<script src="js/grass.js?v=20261204-201203"></script>
-<script src="js/record.js?v=20261204-201203"></script>
-<script src="js/postfx.js?v=20261204-201203"></script>
-<script src="js/sfx.js?v=20261204-201203"></script>
-<script src="js/voice.js?v=20261204-201203"></script>
-<script src="js/crazy.js?v=20261204-201203"></script>
+<script src="js/charmodel.js?v=20261204-205418"></script>
+<script src="js/ladder.js?v=20261204-205418"></script>
+<script src="js/vehicles.js?v=20261204-205418"></script>
+<script src="js/net.js?v=20261204-205418"></script>
+<script src="js/admin.js?v=20261204-205418"></script>
+<script src="js/scope.js?v=20261204-205418"></script>
+<script src="js/ui.js?v=20261204-205418"></script>
+<script src="js/jobs.js?v=20261204-205418"></script>
+<script src="js/gamepad.js?v=20261204-205418"></script>
+<script src="js/keybinds.js?v=20261204-205418"></script>
+<script src="js/tuning.js?v=20261204-205418"></script>
+<script src="js/gunshop.js?v=20261204-205418"></script>
+<script src="js/attach.js?v=20261204-205418"></script>
+<script src="js/boerse.js?v=20261204-205418"></script>
+<script src="js/grass.js?v=20261204-205418"></script>
+<script src="js/record.js?v=20261204-205418"></script>
+<script src="js/postfx.js?v=20261204-205418"></script>
+<script src="js/sfx.js?v=20261204-205418"></script>
+<script src="js/voice.js?v=20261204-205418"></script>
+<script src="js/crazy.js?v=20261204-205418"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {

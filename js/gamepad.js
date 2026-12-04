@@ -11,6 +11,7 @@ const PAD_ACTIONS = [
   ['sprint', 'Sprinten', 10], ['inspect', 'Waffe ansehen', 11], ['next', 'Nächste Waffe', 15], ['prev', 'Vorige Waffe', 14],
   ['shopW', 'Ladenwaffe', 12], ['inv', 'Inventar', 13], ['board', 'Punktestand', 8], ['pause', 'Pause', 9],
   ['gearUp', 'Gang hoch (manuell)', -1], ['gearDown', 'Gang runter (manuell)', -1],
+  ...['1', '2', '3', '4', '5', '6', 'R'].map(n => ['gear' + n, `H-Schaltung: Gang ${n}`, -1]),
 ];
 // Achsen: [Schlüssel, Name, Aufforderung, erwartetes Vorzeichen, Standard-Achse (-1 = nicht belegt)]
 // Lenkrad: „Laufen links/rechts“ = Lenkrad drehen; Gas- und Bremspedal sind eigene (freiwillige) Achsen.
@@ -405,10 +406,16 @@ function padGame(gp, pressed, released, dt) {
   if (on('pause')) { if (document.pointerLockElement) document.exitPointerLock(); setLocked(false); }
   if (on('gearUp')) shiftGear(1);
   if (on('gearDown')) shiftGear(-1);
+  for (const n of ['1', '2', '3', '4', '5', '6', 'R']) {   // H-Schaltung: selbst belegte Tasten
+    const g = n === 'R' ? -1 : +n;
+    if (on('gear' + n)) shiftGear(0, g);
+    else if (off('gear' + n) && GBX.mode === 2 && ride.gear === g) shiftGear(0, 0);
+  }
 }
 // H-Schaltung (z. B. Arduino-Schaltknüppel): Taste 1–6 eines Zusatzgeräts = Gang 1–6, Taste 7 = R, keine Taste = Leerlauf
 function padHShifter() {
   if (GBX.mode !== 2 || !gbxActive()) return;
+  if (['1', '2', '3', '4', '5', '6', 'R'].some(n => btnIndex(PCFG.map['gear' + n]) >= 0)) return;   // Gänge selbst belegt → die gelten
   const dev = realPads().filter(p => !isStdPad(p) && p.buttons.length >= 6);
   if (!dev.length) return;
   let hg = 0;

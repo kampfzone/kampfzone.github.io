@@ -24,7 +24,7 @@ function renderKbCfg() {
 }
 function kbAssign(code, label) {
   const L = KBL.listen; if (!L) return;
-  if (code && (L.a === 'gearUp' || L.a === 'gearDown')) {   // Schalt-Taste schon belegt? Nachfragen
+  if (code && /^gear/.test(L.a)) {   // Schalt-Taste schon belegt? Nachfragen
     const other = KB_ACTIONS.filter(a => a[0] !== L.a && KB[a[0]].includes(code));
     if (other.length) {
       const nm = label || kbName(code);
