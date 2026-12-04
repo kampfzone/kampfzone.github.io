@@ -7,7 +7,7 @@
   css.textContent = `#scope{display:none!important}
   #scope2{position:absolute;inset:0;pointer-events:none;display:none;z-index:5}
   #scope2 .lens{position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%);
-    box-shadow:0 0 0 200vmax rgba(0,0,0,.72), inset 0 0 0 .9vmin #050505, inset 0 0 5vmin 2vmin rgba(0,0,0,.85), inset 0 0 1.2vmin .9vmin rgba(60,90,140,.35)}
+    box-shadow:0 0 0 2.2vmin #0a0a0a, 0 0 0 2.6vmin rgba(0,0,0,.5), 0 0 0 200vmax rgba(0,0,0,.18), inset 0 0 0 .9vmin #050505, inset 0 0 5vmin 2vmin rgba(0,0,0,.85), inset 0 0 1.2vmin .9vmin rgba(60,90,140,.35)}
   #scope2 .glare{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.07),transparent 38%)}
   #scope2 svg{position:absolute;inset:0;width:100%;height:100%}
   #scope2 .breath{position:absolute;left:50%;bottom:9vh;transform:translateX(-50%);color:#fff;font:600 14px sans-serif;text-shadow:0 1px 3px #000;opacity:.85}`;
@@ -32,7 +32,7 @@
     [[18, 13], [28, 10], [38, 8], [48, 6], [58, 4.5]].forEach(([y, w], i) => { s += L(-w, y, w, y, 0.8) + `<text x="${w + 2}" y="${y + 1.5}" font-size="4" fill="#000">${i + 4}</text>`; });
     return s;
   }
-  const RET = { sniper: [milDot(0.5), 41], x4: [chevron(), 33], x8: [milDot(0.35), 39] };
+  const RET = { sniper: [milDot(0.5), 30], x4: [chevron(), 24], x8: [milDot(0.35), 28] };   // Linsen-Radius in vmin: kleiner, drumherum bleibt das Bild sichtbar
   let cur = '';
   function setMode(m) {
     if (m === cur) return; cur = m;
