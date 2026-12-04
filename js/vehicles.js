@@ -1204,7 +1204,7 @@ function updateRide(dt) {
     }
     if (ride.nitroCd > 0) ride.nitroCd -= dt;
   }
-  if (ride.pos.y < -10) ride.pos.set(0, 2, 0);
+  if (ride.pos.y < -10 && !(window.bunkerGH && bunkerGH(ride.pos.x, ride.pos.z, ride.pos.y) !== undefined)) ride.pos.set(0, 2, 0);
   // Spielerposition = auf dem Sitz
   me.pos.set(ride.pos.x - Math.cos(ride.yaw) * K.back, ride.pos.y + K.up, ride.pos.z + Math.sin(ride.yaw) * K.back);
   me.vel.set(ride.vel.x, 0, ride.vel.z); me.onGround = true;
@@ -1277,7 +1277,7 @@ function heliRide(dt) {
   if (!air) { ride.vel.x *= Math.exp(-6 * dt); ride.vel.z *= Math.exp(-6 * dt); if (ride.vel.y < 0) ride.vel.y = 0; }
   moveBody(ride, ride.vel.x * dt, ride.vel.y * dt, ride.vel.z * dt);
   if (ride.blocked && hs > 4) { if (hs > 14) { sndThud(0.9); me.shake = Math.max(me.shake, 0.6); } ride.vel.x *= -0.25; ride.vel.z *= -0.25; }
-  if (ride.pos.y < -10) ride.pos.set(0, 5, 0);
+  if (ride.pos.y < -10 && !(window.bunkerGH && bunkerGH(ride.pos.x, ride.pos.z, ride.pos.y) !== undefined)) ride.pos.set(0, 5, 0);
   // Neigung: Nase runter beim Vorwärtsfliegen, seitlich in der Kurve
   ride.pitch = (ride.pitch || 0) + ((-thr * 0.2 - Math.max(-0.1, Math.min(0.1, (vf - nvf) * 0))) - (ride.pitch || 0)) * Math.min(1, dt * 3);
   ride.lean += ((air ? -steer * 0.16 * Math.min(1, hs / 8) : 0) - ride.lean) * Math.min(1, dt * 3);

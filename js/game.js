@@ -702,7 +702,7 @@ function updateLocal(dt, now) {
     if (!climbing) me.vel.y = Math.max(-30, me.vel.y - GRAV * dt);
     moveBody(me, me.vel.x * dt, me.vel.y * dt, me.vel.z * dt);
     if (wasAir && me.onGround && vyBefore < -7) { me.landT = Math.min(0.3, -vyBefore * 0.025); sndStep(Math.min(0.2, -vyBefore * 0.012)); }
-    if (me.pos.y < -10) me.pos.set(0, 5, 0);
+    if (me.pos.y < -10 && !(window.bunkerGH && bunkerGH(me.pos.x, me.pos.z, me.pos.y) !== undefined)) me.pos.set(0, 5, 0);   // Atombunker: tiefer erlaubt
     }
 
     // Timer der Animationen

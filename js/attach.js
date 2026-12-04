@@ -112,7 +112,7 @@ function attParts(i, gi, top) {
       box(0.005, 0.034, 0.012, M.metal, -0.024, y, -0.09), box(0.005, 0.034, 0.012, M.metal, 0.024, y, -0.09), box(0.053, 0.005, 0.012, M.metal, 0, y + 0.018, -0.09),
       box(0.005, 0.03, 0.01, M.metal, -0.024, y - 0.002, -0.035), box(0.005, 0.03, 0.01, M.metal, 0.024, y - 0.002, -0.035), dot(y, -0.09, 0.0012)); sight = y; }
     else if (eq.opt === 'acog' || eq.opt === 'x8') { const y = b + 0.034; P.push(box(0.03, 0.016, 0.09, M.metal, 0, b + 0.008, -0.06), tube(0.02, 0.15, -0.06, y), tube(0.025, 0.04, -0.155, y), ring(0.02, y, 0.015), ring(0.025, y, -0.175), ...(eq.opt === 'x8' ? [tube(0.032, 0.07, -0.205, y), ring(0.032, y, -0.24)] : []),   // 8×: dickes Objektiv vorne
-      box(0.0012, 0.03, 0.0008, M.dark, 0, y - 0.012, -0.12), box(0.016, 0.0012, 0.0008, M.dark, 0, y, -0.12), dot(y + 0.002, -0.12, 0.001)); sight = y; }
+      box(0.0012, 0.034, 0.0008, M.dark, 0, y, -0.12), box(0.034, 0.0012, 0.0008, M.dark, 0, y, -0.12)); sight = y; }   // schlichtes Kreuz in der Linse
   }
   const fo = gi.fore || [0, 0, -0.3];
   const gTop = Math.min(my - 0.028, fo[1] + 0.01);   // Unterkante des Handschutzes

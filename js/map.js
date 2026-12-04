@@ -124,6 +124,7 @@ function driftLoop(P) {
   return { pts, N, L };
 }
 function groundH(x, z, y = Infinity) {
+  if (window.bunkerGH) { const bh = bunkerGH(x, z, y); if (bh !== undefined) return bh; }   // Atombunker (bunker.js)
   let h = HILL ? hillH(x, z) : 0;
   for (const r of RAMPS) {
     if (x < r.bx0 || x > r.bx1 || z < r.bz0 || z > r.bz1 || r.base > y + 1) continue;
@@ -3962,6 +3963,7 @@ if (MAP_ID === 'hafen') {
     ...[-40, -110, -180, -250].map(x => [x - 4, 30, x + 4, 290]), ...[40, 110, 180, 250].map(z => [-290, z - 4, -30, z + 4])];
   window.FIRE_POS = [9999, 9999]; window.SHIP_SMOKE = [9999, 16, 9999];
   buildWeltMap();
+  if (window.buildBunkers) buildBunkers();   // Atombunker unter dem Militärflugplatz (bunker.js)
 } else if (KREP_MAP) buildKreppendorfMap();
  else buildTokyoMap();
 
