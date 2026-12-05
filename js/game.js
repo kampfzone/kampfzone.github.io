@@ -390,10 +390,11 @@ const FALLOFF = { 0: [30, 80, 0.65], 1: [8, 30, 0.2], 3: [20, 60, 0.6], 4: [18, 
 function avatarParts() {
   const t = [];
   for (const id in avatars) { const p = world.players[id]; if (id !== myId && p && p.alive) t.push(...avatars[id].parts); }
+  if (window.bossParts) t.push(...bossParts());   // Boss-Modus (boss.js)
   return t;
 }
 function friendly(pid) {
-  if (world.mode !== 'tdm') return false;
+  if (world.mode !== 'tdm' && world.mode !== 'boss') return false;
   const a = world.players[myId], b = world.players[pid];
   return a && b && a.team === b.team;
 }

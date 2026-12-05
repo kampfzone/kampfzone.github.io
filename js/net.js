@@ -110,7 +110,8 @@ function startGame() {
 }
 
 /* ---------- Host-Logik ---------- */
-function enemiesOf(p) { return id => { const q = H.players[id]; return q && q !== p && (H.mode !== 'tdm' || q.team !== p.team); }; }
+const teamMode = () => H.mode === 'tdm' || H.mode === 'boss';   // Boss-Modus: alle Spieler in Team 0 (boss.js)
+function enemiesOf(p) { return id => { const q = H.players[id]; return q && q !== p && (!teamMode() || q.team !== p.team); }; }
 function pickSpawn(forP) {
   let best = null, bestD = -1;
   for (let i = 0; i < 7; i++) {
@@ -119,7 +120,7 @@ function pickSpawn(forP) {
     for (const id in H.players) {
       const p = H.players[id];
       if (!p.alive || p === forP) continue;
-      if (forP && H.mode === 'tdm' && p.team === forP.team) continue;   // Teamkameraden stören nicht
+      if (forP && teamMode() && p.team === forP.team) continue;   // Teamkameraden stören nicht
       dmin = Math.min(dmin, Math.hypot(p.x - s[0], p.z - s[1]));
     }
     if (dmin > bestD) { bestD = dmin; best = s; }
@@ -151,7 +152,7 @@ function hostHandle(from, m) {
   if (m.t === 'join') {
     if (P[from]) return;
     const p = P[from] = { id: from, name: String(m.name || 'Spieler').slice(0, 16), color: COLORS[H.colorIdx++ % COLORS.length],
-      team: H.mode === 'tdm' ? nextTeam() : -1, x: 0, y: 0, z: 0, ry: 0, rx: 0, hp: 100, alive: true, k: 0, d: 0, w: 3, f: 0,
+      team: H.mode === 'tdm' ? nextTeam() : H.mode === 'boss' ? 0 : -1, x: 0, y: 0, z: 0, ry: 0, rx: 0, hp: 100, alive: true, k: 0, d: 0, w: 3, f: 0,
       prot: performance.now() + 1500, lastHit: 0 };
     const sp = pickSpawn(p); p.x = sp[0]; p.y = sp[1]; p.z = sp[2];
     sendTo(from, { t: 'welcome', id: from, spawn: sp, code: roomCode, mode: H.mode, b: BUILD, map: MAP_ID });
@@ -196,6 +197,7 @@ function hostHandle(from, m) {
     sendTo(from, { t: 'got', w: pk.w });
     setTimeout(() => { pickActive[m.i] = true; }, PICKUP_RESPAWN * 1000);
   } else if (m.t === 'hit') {
+    if (m.target === 'boss') { if (window.bossHit) bossHit(from, m.dmg, m.head); return; }
     applyDamage(m.target, Math.min(250, +m.dmg || 0), from, m.w, m.head);
   } else if (m.t === 'boom') {
     // Explosion (Granate, Rakete, Granatwerfer): Schaden im Umkreis, Wände schützen
@@ -210,6 +212,7 @@ function hostHandle(from, m) {
       if (h && h.dist < d - 0.3) continue;
       applyDamage(id, Math.round(DM * Math.pow(1 - d / R, 1.1)), from, wq, false);
     }
+    if (window.bossBoom) bossBoom(o, R, DM, from);
     // Raketen (Raketenwerfer, Panzer, Heli) sprengen Fahrzeuge: Panzer nach 3 Treffern, alles andere sofort
     if (wq === TANK_W || wq === HELI_W || wq === PLANE_W || isBomb || (WEAPONS[wq] && WEAPONS[wq].rocket)) for (const v of vehicles) {
       if (v.dead || v.d === from || v.p === from) continue;   // Wrack / eigenes Fahrzeug
@@ -217,7 +220,7 @@ function hostHandle(from, m) {
       if (o.distanceTo(new THREE.Vector3(v.x, v.y + Hh.h, v.z)) > Hh.r + (isBomb ? 5 : 2.6)) continue;
       if (isBomb) v.hits = (v.hits || 0) + 1;   // Bombe zählt doppelt (Panzer: 2 Bomben)
       const drv = v.d && P[v.d];
-      if (drv && H.mode === 'tdm' && P[from] && P[from].team === drv.team) continue;   // Team: kein Eigenbeschuss
+      if (drv && teamMode() && P[from] && P[from].team === drv.team) continue;   // Team: kein Eigenbeschuss
       v.hits = (v.hits || 0) + 1;
       if (v.hits < (VEH_HP[v.kind] || 1)) broadcast({ t: 'vhit', v: v.i, h: v.hits });
       else destroyVehicle(v, from, wq);
@@ -250,7 +253,7 @@ function hostDrop(id) {
 function applyDamage(target, dmg, attacker, w, head) {
   const p = H.players[target], a = H.players[attacker];
   if (!p || !p.alive || H.ended || performance.now() < (p.prot || 0) || dmg <= 0) return;
-  if (H.mode === 'tdm' && a && a !== p && a.team === p.team) return;   // kein Eigenbeschuss im Team
+  if (teamMode() && a && a !== p && a.team === p.team) return;   // kein Eigenbeschuss im Team
   const inV = v => v.d === target || v.p === target;
   if (vehicles.some(v => inV(v) && (v.kind === 'tank' || v.kind === 'heli'))) dmg = Math.max(1, Math.round(dmg * (vehicles.some(v => inV(v) && v.kind === 'tank') ? 0.25 : 0.5)));   // Panzer/Heli schützen
   p.hp -= dmg; p.lastHit = performance.now();
@@ -261,13 +264,13 @@ function applyDamage(target, dmg, attacker, w, head) {
   for (const v of vehicles) if (v.d === target) { v.d = 0; v.lean = 0; if (v.kind === 'heli' || v.kind === 'plane') v.y = groundH(v.x, v.z, v.y); }   // Fahrer fällt vom Moped, Heli landet
   if (a && a !== p) a.k++;
   const col = q => q ? (q.team >= 0 ? TEAM_COLORS[q.team] : q.color) : '#fff';
-  broadcast({ t: 'kill', k: attacker, kn: a ? a.name : '?', kc: col(a), v: target, vn: p.name, vc: col(p), w, head });
+  broadcast({ t: 'kill', k: attacker, kn: a ? a.name : attacker === 'boss' ? 'Weihnachtsmann' : '?', kc: col(a), v: target, vn: p.name, vc: col(p), w, head });
   setTimeout(() => hostRespawn(target), 3000);
   checkMatchEnd();
 }
 function teamScore(t) { let s = 0; for (const id in H.players) if (H.players[id].team === t) s += H.players[id].k; return s; }
 function checkMatchEnd(timeUp) {
-  if (H.ended) return;
+  if (H.ended || H.mode === 'boss') return;   // Boss-Modus endet in boss.js
   let winner = null;
   const ps = Object.values(H.players);
   if (H.mode === 'tdm') {
@@ -289,6 +292,7 @@ function checkMatchEnd(timeUp) {
 }
 function hostRespawn(id) {
   const p = H.players[id]; if (!p) return;
+  if (window.bossCanRespawn && !bossCanRespawn(id)) return;
   const sp = pickSpawn(p);
   p.x = sp[0]; p.y = sp[1]; p.z = sp[2]; p.hp = 100; p.alive = true; p.prot = performance.now() + 1500;
   const b = H.bots.find(b => b.id === id); if (b) { b.pos.set(sp[0], sp[1], sp[2]); b.vel.set(0, 0, 0); b.wp = null; b.target = null; }
@@ -320,7 +324,7 @@ function addBot() {
   const id = 'bot' + (botN++);
   const g = BOT_GUNS[botN % BOT_GUNS.length];
   const p = H.players[id] = { id, name: '[BOT] ' + BOT_NAMES[botN % BOT_NAMES.length], color: COLORS[H.colorIdx++ % COLORS.length],
-    team: H.mode === 'tdm' ? nextTeam() : -1, x: 0, y: 0, z: 0, ry: 0, rx: 0, hp: 100, alive: true, k: 0, d: 0, bot: true, w: g[0], f: 0, lastHit: 0 };
+    team: H.mode === 'tdm' ? nextTeam() : H.mode === 'boss' ? 0 : -1, x: 0, y: 0, z: 0, ry: 0, rx: 0, hp: 100, alive: true, k: 0, d: 0, bot: true, w: g[0], f: 0, lastHit: 0 };
   const sp = pickSpawn(p); p.x = sp[0]; p.z = sp[2];
   H.bots.push({ id, gun: g, pos: new THREE.Vector3(sp[0], 0, sp[2]), vel: new THREE.Vector3(), onGround: false, yaw: 0, pitch: 0,
     wp: null, target: null, think: 0, nextShot: 0, strafe: 1, strafeT: 0, stuckT: 0, lastPos: new THREE.Vector3(sp[0], 0, sp[2]), crouchT: 0 });
@@ -415,6 +419,7 @@ const radarPing = {};
 function clientHandle(m) {
   if (m.t === 'banned') { if (window.adminBanned) adminBanned(m.bid); return; }   // vom Admin gebannt (admin.js)
   if (m.t === 'vc') { if (window.vcRecv) vcRecv(m.id, m.d, m.o, m.r); return; }   // Sprachchat (voice.js)
+  if (m.t === 'bx') { if (window.bossFx) bossFx(m); return; }   // Boss-Modus (boss.js)
   if (m.t === 'lad') { if (window.ladderRecv) ladderRecv(m.id, m.l); return; }   // gesetzte Leiter (ladder.js)
   if (m.t === 'welcome') {
     // Host spielt eine andere Karte → diese laden und automatisch wieder beitreten
@@ -436,6 +441,7 @@ function clientHandle(m) {
     });
     if (m.m) world.mode = m.m;
     if (m.tl !== undefined) world.timeLeft = m.tl;
+    if (m.bs && window.bossRecv) bossRecv(m.bs);
     if (m.k) pickActive = Array.from(m.k, v => !!v);
   } else if (m.t === 'entered') {
     if (m.ps) startSeat(m.v); else { leaveSeat(true); startRide(m.v); }
@@ -546,6 +552,8 @@ setInterval(() => {
   if (!isHost || !running) return;
   const t = performance.now(), dt = Math.min(0.1, (t - hostLast) / 1000); hostLast = t;
   updateBots(dt, t / 1000);
+  if (window.bossBots) bossBots(dt, t / 1000);
+  const bs = window.bossHostTick ? bossHostTick(dt, t) : null;
   // Heilung: nach 5 Sekunden ohne Treffer
   for (const id in H.players) { const p = H.players[id]; if (p.alive && p.hp < 100 && t - (p.lastHit || 0) > 5000) p.hp = Math.min(100, p.hp + 25 * dt); }
   const tl = Math.max(0, Math.round((H.endAt - t) / 1000));
@@ -554,5 +562,6 @@ setInterval(() => {
   const r2 = n => Math.round(n * 100) / 100;
   const snap = { t: 'snap', p: H.players, k: pickActive.map(v => v ? 1 : 0), m: H.mode, tl,
     vh: vehicles.map(v => [r2(v.x), r2(v.y), r2(v.z), r2(v.yaw), v.d || 0, r2(v.lean), v.d ? r2(v.wh || 0) : 0, v.d ? r2(v.st || 0) : 0, v.dead ? -1 : (v.hits || 0), v.p || 0]) };   // [8]: -1 = Wrack, sonst Treffer · [9]: Beifahrer
+  if (bs) snap.bs = bs;
   for (const id in H.conns) if (H.conns[id].open) H.conns[id].send(snap);
 }, 50);

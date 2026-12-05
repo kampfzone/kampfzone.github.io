@@ -42,6 +42,7 @@
   let cur = '';
   function setMode(m) {
     if (m === cur) return; cur = m;
+    const ch = document.getElementById('cross'); if (ch) ch.style.visibility = m ? 'hidden' : '';   // beim Blick durchs Zielfernrohr: normales Zielkreuz weg
     if (!m) { root.style.display = 'none'; return; }
     root.style.display = 'block';
     if (m === 'xh') { lens.style.display = 'none'; xh.style.display = 'block'; return; }
