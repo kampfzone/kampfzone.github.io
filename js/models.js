@@ -178,6 +178,11 @@ function makeAvatar(p) {
   );
   if (!gogglesDown) face.push(B(0.19, 0.055, 0.05, T.lens, 0, 0.27, -0.15, 0.35), B(0.21, 0.02, 0.1, T.gear, 0, 0.27, -0.1, 0.35));   // Brille hochgeschoben
   head.add(partsToGroup(face, true, headHit));
+  // größere, unsichtbare Trefferzonen (leichter zu treffen): Körper-Kasten am Oberkörper, Kopf-Kugel am Kopf
+  if (!window.HITBOX_MAT) window.HITBOX_MAT = new THREE.MeshBasicMaterial({ visible: false });
+  const hbBody = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.15, 0.62), HITBOX_MAT); hbBody.position.set(0, 1.0, 0); hbBody.userData = body; upper.add(hbBody);
+  const hbLegs = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.85, 0.5), HITBOX_MAT); hbLegs.position.set(0, 0.45, 0); hbLegs.userData = body; g.add(hbLegs);
+  const hbHead = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 8), HITBOX_MAT); hbHead.position.set(0, 0.15, 0); hbHead.userData = headHit; head.add(hbHead);
   const label = nameSprite(p.name, col); g.add(label);
   g.rotation.order = 'YXZ';
   g.userData.pid = p.id;

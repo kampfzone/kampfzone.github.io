@@ -212,13 +212,35 @@ function lamp(x, z, dir = 1) {
 }
 const LAMP_MAT = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.8 });
 
-/* Nadelbäume aus Ästen mit Nadel-Textur */
-const treeLeafMat = new THREE.MeshStandardMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, color: new THREE.Color(0.75, 0.85, 0.7) });
+/* Nadelbäume aus Ästen mit Nadel-Textur.
+   Karte „Welt“: Fichte aus Blender (js/trees-blender.js, tools/blender_fichte.py) – Äste aus Zweig-Karten mit Fichtenzweig-Textur */
+const BLF = MAP_ID === 'welt' && window.BL_FICHTE;
+if (BLF) TEX.spruce = canvasTex((g, s) => {   // ein Fichtenzweig: u = vom Ast zur Spitze, v = quer
+  g.clearRect(0, 0, s, s);
+  const twig = (x0, y0, x1, y1, w, n, dens) => {
+    g.strokeStyle = 'rgba(70,52,34,1)'; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    for (let i = 0; i < dens; i++) {
+      const t = Math.random(), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, len = n * (1 - t * 0.55) * (0.6 + Math.random() * 0.5);
+      const a = Math.atan2(y1 - y0, x1 - x0) + (Math.random() < 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.6), v = 0.55 + Math.random() * 0.6;
+      g.strokeStyle = `rgba(${30 * v | 0},${62 * v | 0},${30 * v | 0},1)`; g.lineWidth = 1 + Math.random() * 1.3;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len); g.stroke();
+    }
+  };
+  twig(0, s / 2, s * 0.97, s / 2, 3, s * 0.2, 1700);
+  for (let k = 0; k < 7; k++) { const x = s * (0.12 + k * 0.12), d = (k % 2 ? 1 : -1), L = s * (0.36 - k * 0.035); twig(x, s / 2, x + L * 0.8, s / 2 + d * L * 0.62, 1.5, s * 0.08, 380); }
+}, 256, true);
+const NEEDLE_TREE_TEX = BLF ? TEX.spruce : TEX.needles;
+function blGeo(d) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(d.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(d.uv, 2));
+  g.computeBoundingSphere(); return g;
+}
+const treeLeafMat = new THREE.MeshStandardMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95, color: new THREE.Color(0.75, 0.85, 0.7) });
 const treeTrunkMat = new THREE.MeshStandardMaterial({ map: TEX.bark, roughness: 1 });
 const LOG_MAT = treeTrunkMat.clone();   // umgestürzte Stämme / Brennholz (bleiben auch in „Klar & schnell“ sichtbar)
 const TREE_LAYERS = [[2.4, 2.6, 2.0], [2.0, 2.4, 3.2], [1.6, 2.2, 4.3], [1.2, 2.0, 5.3], [0.75, 1.7, 6.2]];
-const trunkGeo = new THREE.CylinderGeometry(0.12, 0.26, 6.5, 12); trunkGeo.translate(0, 3.25, 0);
-const layerGeos = TREE_LAYERS.map(([r, h, y]) => { const g = new THREE.ConeGeometry(r, h, 18, 1, true); g.translate(0, y, 0); return g; });
+const trunkGeo = BLF ? blGeo(BLF.trunk) : new THREE.CylinderGeometry(0.12, 0.26, 6.5, 12); if (!BLF) trunkGeo.translate(0, 3.25, 0);
+const layerGeos = BLF ? [blGeo(BLF.crown)] : TREE_LAYERS.map(([r, h, y]) => { const g = new THREE.ConeGeometry(r, h, 18, 1, true); g.translate(0, y, 0); return g; });
 function tree(x, z, s = 1, solid = true) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.set(s, s * srnd(0.9, 1.15), s); g.rotation.y = srand() * 6;
   const tr = new THREE.Mesh(trunkGeo, treeTrunkMat); tr.castShadow = true; g.add(tr);
@@ -1088,7 +1110,7 @@ function buildTokyoMap() {
 
   /* --- Bäume außerhalb (Wald auf den Hügeln) und Gras in den Parks --- */
   const N = 240, dummy = new THREE.Object3D();
-  const farLeafMat = new THREE.MeshLambertMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
+  const farLeafMat = new THREE.MeshLambertMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
   const farTrunkMat = new THREE.MeshLambertMaterial({ map: TEX.bark });
   const trunks = new THREE.InstancedMesh(trunkGeo, farTrunkMat, N);
   const layers = layerGeos.map(g => new THREE.InstancedMesh(g, farLeafMat, N));
@@ -1378,7 +1400,7 @@ function buildHafenMap() {
 
   /* --- Bäume außerhalb (Wald) und Gras --- */
   const N = 240, dummy = new THREE.Object3D();
-  const farLeafMat = new THREE.MeshLambertMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
+  const farLeafMat = new THREE.MeshLambertMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
   const farTrunkMat = new THREE.MeshLambertMaterial({ map: TEX.bark });
   const trunks = new THREE.InstancedMesh(trunkGeo, farTrunkMat, N);
   const layers = layerGeos.map(g => new THREE.InstancedMesh(g, farLeafMat, N));
@@ -2587,7 +2609,7 @@ function weltRing(road, S) {
 
   /* --- Wälder im Ring und in den Bergen (instanziert, mit Stamm-Kollision) --- */
   const TN = 2600, td = new THREE.Object3D();
-  const leafM = new THREE.MeshLambertMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.72, 0.84, 0.66), emissive: new THREE.Color(0.07, 0.12, 0.05), emissiveMap: TEX.needles });
+  const leafM = new THREE.MeshLambertMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.72, 0.84, 0.66), emissive: new THREE.Color(0.07, 0.12, 0.05), emissiveMap: NEEDLE_TREE_TEX });
   // vier Streifen (Nord/Süd/West/Ost) → weit entfernte Streifen werden ausgeblendet (cullChunks)
   const stripOf = (x, z) => z > 480 ? (x < 300 ? 6 : 7) : x > 1100 ? 5 : x > 520 ? 4 : Math.abs(z) >= Math.abs(x) ? (z < 0 ? 0 : 1) : (x < 0 ? 2 : 3);   // 4 = Osten, 5 = Tal des Militärflugplatzes, 6/7 = Süden
   const strips = [0, 1, 2, 3, 4, 5, 6, 7].map(() => ({ t: new THREE.InstancedMesh(trunkGeo, treeTrunkMat, TN), l: layerGeos.map(g => new THREE.InstancedMesh(g, leafM, TN)), n: 0 }));
@@ -3890,7 +3912,7 @@ function buildWeltMap() {
   carSpot(LX + 34, LZ + 30, 0); car(-150, -60, false);
   // Bäume (instanziert) mit Stamm-Kollision
   const TN = 700, td = new THREE.Object3D();
-  const leafM = new THREE.MeshLambertMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
+  const leafM = new THREE.MeshLambertMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
   const trunksI = new THREE.InstancedMesh(trunkGeo, treeTrunkMat, TN), layersI = layerGeos.map(g => new THREE.InstancedMesh(g, leafM, TN));
   let placed = 0, tries = 0;
   while (placed < TN && tries++ < 14000) {
@@ -3915,7 +3937,7 @@ function buildWeltMap() {
 
   /* --- Wald außerhalb + Gras --- */
   const N = 260, dummy = new THREE.Object3D();
-  const farLeafMat = new THREE.MeshLambertMaterial({ map: TEX.needles, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
+  const farLeafMat = new THREE.MeshLambertMaterial({ map: NEEDLE_TREE_TEX, alphaTest: 0.5, side: THREE.DoubleSide, color: new THREE.Color(0.75, 0.85, 0.7) });
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshLambertMaterial({ map: TEX.bark }), N);
   const layers = layerGeos.map(g => new THREE.InstancedMesh(g, farLeafMat, N));
   for (let i = 0; i < N; i++) {
@@ -4112,7 +4134,7 @@ function foliageList() {
     if (!m) return false; const o = (m.userData && m.userData.orig) || m;
     if (o === HEDGE_MAT || o === LOG_MAT) return false;
     return o === leafMat2 || o === treeLeafMat || o === treeTrunkMat || o.userData.trunk || o.userData.crop || o === TKM.sakura || o === FURN.glass
-      || o.map === TEX.needles || o.map === TEX.blades || o.map === TEX.bark || o.map === LEAF_TEX;
+      || o.map === TEX.needles || o.map === NEEDLE_TREE_TEX || o.map === TEX.blades || o.map === TEX.bark || o.map === LEAF_TEX;
   };
   scene.traverse(o => {
     if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
