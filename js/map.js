@@ -87,11 +87,13 @@ function rampH(r, x, z) {
    Höhe = Summe weicher Buckel, an Wegen, See, Hütte, Turm und am Gebietsrand sanft auf 0 abgeflacht. */
 // Mehrere Hügel-Gebiete (Rechtecke, überlappen sich nicht); HILL = true, sobald es welche gibt
 const HILLS = []; let HILL = null;
+const WL = { on: false, zones: [] };   // hügelige Welt (liftWorld weiter unten)
 const _sst = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-function hillH(x, z) {
+function hillRaw(x, z) {
   for (const H of HILLS) if (x >= H.x0 && x <= H.x1 && z >= H.z0 && z <= H.z1) return hillRegionH(H, x, z);
   return 0;
 }
+const hillH = (x, z) => hillRaw(x, z) + liftH(x, z);   // + sanftes Gelände der Welt (erst nach dem Kartenbau, siehe liftWorld)
 function hillRegionH(H, x, z) {
   if (H.fn) return H.fn(x, z);   // Berge am Kartenrand: Höhe = sichtbares Außengelände
   let m =_sst(0, H.edge || 22, Math.min(x - H.x0, H.x1 - x, z - H.z0, H.z1 - z));
@@ -125,12 +127,13 @@ function driftLoop(P) {
 }
 function groundH(x, z, y = Infinity) {
   if (window.bunkerGH) { const bh = bunkerGH(x, z, y); if (bh !== undefined) return bh; }   // Atombunker (bunker.js)
-  let h = HILL ? hillH(x, z) : 0;
+  const L = liftH(x, z);
+  let h = HILL ? hillRaw(x, z) : 0;
   for (const r of RAMPS) {
-    if (x < r.bx0 || x > r.bx1 || z < r.bz0 || z > r.bz1 || r.base > y + 1) continue;
+    if (x < r.bx0 || x > r.bx1 || z < r.bz0 || z > r.bz1 || r.base + L > y + 1) continue;
     const hh = rampH(r, x, z); if (hh > h) h = hh;
   }
-  return h;
+  return h + L;
 }
 function addRamp(x, z, a, w, prof, mat, tile = 2, base = 0) {
   const fx = Math.cos(a), fz = Math.sin(a), L = prof[prof.length - 1][0];
@@ -214,7 +217,7 @@ const LAMP_MAT = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xf
 
 /* Nadelbäume aus Ästen mit Nadel-Textur.
    Karte „Welt“: Fichte aus Blender (js/trees-blender.js, tools/blender_fichte.py) – Äste aus Zweig-Karten mit Fichtenzweig-Textur */
-const BLF = MAP_ID === 'welt' && window.BL_FICHTE;
+const BLF = MAP_ID === 'welt' && !/nobl/.test(location.search) && window.BL_FICHTE;
 if (BLF) TEX.spruce = canvasTex((g, s) => {   // ein Fichtenzweig: u = vom Ast zur Spitze, v = quer
   g.clearRect(0, 0, s, s);
   const twig = (x0, y0, x1, y1, w, n, dens) => {
@@ -1530,6 +1533,22 @@ function weltHouse(cx, cz, face, wallMat, roofMat = TKM.roofTile) {
     if (shut) for (const s of [-1, 1]) addBox(a + s * 0.97, 0.88, fz + face * 0.05, 0.5, 1.2, 0.05, shut, 1, DEC);
   }
   for (const a of [cx - 3.2, cx + 0.4]) addBox(a, 0.8, bzW - face * 0.1, 1.65, 0.08, 0.22, TKM.white, 1, DEC);
+  // Sockel aus Naturstein rundum (reicht in den Boden – am Hang sieht man ihn mehr) – Haustür bleibt frei
+  { const SO = { decor: true, round: 0, shadow: false }, sh = 0.55, so = 0.06, y0 = -0.9;
+    addBox(cx - 2.2, y0, fz + face * so, W - 4.0 + 0.12, sh - y0, 0.12, TKM.stone, 1.5, SO);
+    addBox(cx + 3.85, y0, fz + face * so, 2.3 + 0.12, sh - y0, 0.12, TKM.stone, 1.5, SO);
+    addBox(cx + 1.65, y0, fz + face * so, 1.3, -y0, 0.12, TKM.stone, 1.5, SO);   // unter der Türschwelle
+    addBox(cx, y0, bzW - face * so, W + 0.12, sh - y0, 0.12, TKM.stone, 1.5, SO);
+    for (const s of [-1, 1]) addBox(cx + s * (W / 2 + so), y0, cz, 0.12, sh - y0, D, TKM.stone, 1.5, SO); }
+  // Manche Häuser mit 2 Etagen: Holzbalkon hinten im Obergeschoss (fest für alle Spieler: aus der Lage berechnet)
+  if (kind >= 0.5 && Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5) % 1 < 0.55) {
+    const BAL = { decor: true, round: 0 }, by = H + 0.2, bz = bzW - face * 0.75;
+    addBox(cx - 0.8, by, bz, 3.6, 0.16, 1.5, TKM.wood, 1.5, BAL);   // Boden
+    addBox(cx - 0.8, by + 0.95, bz - face * 0.72, 3.6, 0.07, 0.07, TKM.wood, 1, BAL);   // Handlauf
+    for (const s of [-1, 1]) addBox(cx - 0.8 + s * 1.77, by + 0.95, bz, 0.07, 0.07, 1.5, TKM.wood, 1, BAL);
+    for (let k = 0; k <= 12; k++) addBox(cx - 2.6 + k * 0.3, by + 0.16, bz - face * 0.72, 0.05, 0.8, 0.05, TKM.wood, 1, { decor: true, round: 0, shadow: false });
+    for (const s of [-1, 1]) addBox(cx - 0.8 + s * 1.7, 0, bz - face * 0.6, 0.14, by, 0.14, TKM.wood, 1, BAL);   // Stützen
+  }
   addBox(cx + 1.65, 2.3, fz + face * 0.55, 2.0, 0.1, 1.1, roofMat, 2.5, { decor: true, round: 0 });
   for (const s of [-1, 1]) addBox(cx + 1.65 + s * 0.9, 2.12, fz + face * 1.0, 0.06, 0.18, 0.06, MAT.metal, 1, DEC);
   const chH = rise * 0.8 + 1.0;   // Schornstein passend zur Dachhöhe
@@ -3564,7 +3583,7 @@ function buildWeltMap() {
   const S = 440;   // Spielfläche ±440 m: innen das alte Gebiet (±300), dann ein flacher Ring, außen Berge (ab ~380 m)
   // Berge am Rand (begehbar): vier Streifen, Höhe = sichtbares Außengelände (core.js terrainHeight)
   const XE = WELT_XE;   // Ostrand: dort liegen hinter einem Bergrücken die Formel-1-Strecke und der Flughafen
-  const outerH = (x, z) => window.mapEdge(x, z) < 66 ? 0 : Math.max(0, window.terrainHeight(x, z));
+  const outerH = (x, z) => window.mapEdge(x, z) < 66 ? 0 : Math.max(0, (window.terrainHeightRaw || window.terrainHeight)(x, z));   // ohne liftH (kommt in groundH dazu)
   for (const [x0, x1, z0, z1] of [[-S, XE, -S, -376], [-S, XE, 376, WELT_ZS], [-S, -376, -376, 376], [1036, XE, -376, 376]]) addHillRegion({ x0, x1, z0, z1, fn: outerH });
   /* --- Hügel: Wald (Berg), Felder beim Bauernhof --- */
   const LX0 = -205, LZ0 = -95, LR0 = 26;   // Waldsee (gleiche Werte wie unten)
@@ -3989,6 +4008,92 @@ if (MAP_ID === 'hafen') {
 } else if (KREP_MAP) buildKreppendorfMap();
  else buildTokyoMap();
 
+/* ======================= Hügelige Welt: sanftes Gelände unter der GANZEN Karte „Welt“ (auch Stadt, Dorf, Straßen) =======================
+   Gebaut wird alles wie bisher auf ebenem Boden; danach hebt liftWorld jedes Objekt um die Geländehöhe liftH(x, z) an:
+   feste Objekte Eckpunkt für Eckpunkt (lange Flächen wie Straßen/Wiese werden dafür fein unterteilt → folgen dem Gelände),
+   bewegliche/besondere Objekte und Instanzen (Bäume, Gras) als Ganzes, Kollisions-Kisten in Stücken.
+   Seen/Teiche und der Osten (F1, Flughafen, Militärflugplatz, Bunker) bleiben eben. groundH/hillH/terrainHeight enthalten liftH. */
+function liftH(x, z) {
+  if (!WL.on) return 0;
+  let m = 1 - _sst(360, 470, x);   // Osten bleibt eben
+  if (m <= 0) return 0;
+  for (const [cx, cz, r] of WL.zones) { const d = Math.hypot(x - cx, z - cz); if (d < r + 30) m *= _sst(r + 2, r + 30, d); }
+  if (m <= 0) return 0;
+  const h = 0.6 * Math.sin(x * 0.014 + 0.6) * Math.cos(z * 0.012 - 0.9) + 0.3 * Math.sin((x * 0.6 + z) * 0.009 + 2.1)
+    + 0.1 * Math.cos((x - z * 0.7) * 0.022 + 0.4);
+  return 10 * h * m;   // bis etwa ±9 m, lange weiche Wellen (höchstens ~14 % Steigung)
+}
+// Dreiecke unterteilen, bis keine Kante (waagerecht gemessen) länger als maxE ist – alle Attribute werden mit-interpoliert
+function tessellate(g, maxE) {
+  if (g.index) g = g.toNonIndexed();
+  const names = Object.keys(g.attributes), src = names.map(n => g.attributes[n]);
+  const out = names.map(() => []), P = g.attributes.position.array;
+  const stack = [];
+  for (let t = 0; t < g.attributes.position.count; t += 3) stack.push([t, t + 1, t + 2].map(i => src.map(a => Array.from(a.array.slice(i * a.itemSize, (i + 1) * a.itemSize)))));
+  const hd = (A, B) => Math.hypot(A[0][0] - B[0][0], A[0][2] - B[0][2]);
+  const mid = (A, B) => A.map((a, k) => a.map((v, j) => (v + B[k][j]) / 2));
+  let guard = 0;
+  while (stack.length) {
+    const T = stack.pop(), e = [hd(T[0], T[1]), hd(T[1], T[2]), hd(T[2], T[0])], k = e.indexOf(Math.max(...e));
+    if (e[k] <= maxE || ++guard > 4e6) { for (const v of T) v.forEach((a, n) => out[n].push(...a)); continue; }
+    const a = T[k], b = T[(k + 1) % 3], c = T[(k + 2) % 3], m = mid(a, b);
+    stack.push([a, m, c], [m, b, c]);
+  }
+  const ng = new THREE.BufferGeometry();
+  names.forEach((n, i) => ng.setAttribute(n, new THREE.Float32BufferAttribute(out[i], src[i].itemSize)));
+  return ng;
+}
+function liftWorld() {
+  if (MAP_ID !== 'welt') return;
+  scene.updateMatrixWorld(true);
+  // Wasserflächen bleiben waagerecht: dort und drumherum kein Gefälle
+  const sph = new THREE.Vector3();
+  scene.traverse(o => {
+    if (!o.isMesh || o.material !== TKM.water) return;
+    o.geometry.computeBoundingSphere(); sph.copy(o.geometry.boundingSphere.center).applyMatrix4(o.matrixWorld);
+    const sc = Math.max(o.scale.x, o.scale.y, o.scale.z);
+    WL.zones.push([sph.x, sph.z, o.geometry.boundingSphere.radius * sc]);
+  });
+  WL.on = true;
+  // Gelände (core.js): Eckpunkte anheben
+  for (const o of scene.children) if (o.userData.liftTerrain) {
+    const p = o.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + liftH(p.getX(i), p.getZ(i)));
+    p.needsUpdate = true; o.geometry.computeVertexNormals(); o.geometry.computeBoundingSphere(); o.userData.liftDone = true;
+  }
+  const raw = window.terrainHeightRaw; window.terrainHeight = (x, z) => raw(x, z) + liftH(x, z);
+  // Beweglich/Besonderes (nicht zusammengefasst), Instanzen und Gruppen: als Ganzes anheben
+  const m4 = new THREE.Matrix4(), p = new THREE.Vector3();
+  for (const o of scene.children) {
+    if (o === skyMesh || o.userData.liftTerrain || o.isCamera) continue;
+    if (o.isInstancedMesh) {
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); p.setFromMatrixPosition(m4); m4.elements[13] += liftH(p.x, p.z); o.setMatrixAt(i, m4); }
+      o.instanceMatrix.needsUpdate = true; o.userData.liftDone = true; continue;
+    }
+    if (o.isMesh && !o.userData.noMerge) continue;   // feste Objekte: Eckpunkt für Eckpunkt in mergeStatic
+    if (o.isLight && !o.isPointLight && !o.isSpotLight) continue;   // Sonne/Himmelslicht
+    o.getWorldPosition(p); const dy = liftH(p.x, p.z);
+    o.position.y += dy; o.userData.lift = dy;
+  }
+  // Kollision: lange Kisten in Stücke teilen (sonst passt die Höhe am Ende nicht), dann jedes Stück anheben
+  const tree = new Set(TREE_BOXES), SEG = 6, out = [];
+  for (const b of boxes) {
+    if (tree.has(b)) { const dy = liftH((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2); b.min.y += dy; b.max.y += dy; out.push(b); continue; }
+    const nx = Math.max(1, Math.ceil((b.max.x - b.min.x) / SEG)), nz = Math.max(1, Math.ceil((b.max.z - b.min.z) / SEG));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      const x0 = b.min.x + (b.max.x - b.min.x) * i / nx, x1 = b.min.x + (b.max.x - b.min.x) * (i + 1) / nx;
+      const z0 = b.min.z + (b.max.z - b.min.z) * j / nz, z1 = b.min.z + (b.max.z - b.min.z) * (j + 1) / nz;
+      const dy = liftH((x0 + x1) / 2, (z0 + z1) / 2);
+      const nb = nx * nz === 1 ? b : Object.assign({}, b, { min: {}, max: {} });
+      nb.min = { x: x0, y: b.min.y + dy, z: z0 }; nb.max = { x: x1, y: b.max.y + dy, z: z1 }; out.push(nb);
+    }
+  }
+  boxes.length = 0; boxes.push(...out);
+  for (const q of window.MAP_PICKUPS || []) if (q.y !== undefined) q.y += liftH(q.x, q.z);
+  for (const v of MAP_VEHICLES) v.y = (v.y || 0) + liftH(v.x, v.z);   // abgestellte Fahrzeuge aufs Gelände
+}
+liftWorld();
+
 /* Alle festen Karten-Objekte pro Material zu einem Objekt zusammenfassen (viel weniger Zeichenaufrufe) */
 // Auf der großen Karte „Welt“ in 70-m-Stücken zusammenfassen: dann zeichnet die Grafikkarte nur, was im Blick und nah genug ist
 const CHUNK = MAP_ID === 'welt' ? 160 : 0;
@@ -3998,9 +4103,16 @@ let CULL_DIST = 250;
   const byMat = new Map(), old = [], bb = new THREE.Box3(), ctr = new THREE.Vector3();
   scene.traverse(o => {
     if (!o.isMesh || o.isInstancedMesh || o === skyMesh || o.userData.noMerge) return;
-    const g = o.geometry.clone();
+    let g = o.geometry.clone();
     if (!g.attributes.uv2) g.setAttribute('uv2', g.attributes.uv);
     g.applyMatrix4(o.matrixWorld);
+    if (WL.on && !o.userData.liftDone) {   // hügelige Welt: Eckpunkte aufs Gelände heben (Gruppen, die schon als Ganzes angehoben sind, abziehen)
+      let anc = 0; for (let q = o.parent; q && q !== scene; q = q.parent) anc += q.userData.lift || 0;
+      g.computeBoundingBox();
+      if (g.boundingBox.max.x - g.boundingBox.min.x > 6 || g.boundingBox.max.z - g.boundingBox.min.z > 6) g = tessellate(g, 6);
+      const pp = g.attributes.position;
+      for (let i = 0; i < pp.count; i++) pp.setY(i, pp.getY(i) + liftH(pp.getX(i), pp.getZ(i)) - anc);
+    }
     let key = o.material;
     if (CHUNK) {
       g.computeBoundingBox(); bb.copy(g.boundingBox).getCenter(ctr);

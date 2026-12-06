@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261206-155157 durch eine Versionsnummer ersetzt */
-const BUILD = '20261206-155157';
+/* Update-Prüfung: beim Veröffentlichen wird 20261206-163154 durch eine Versionsnummer ersetzt */
+const BUILD = '20261206-163154';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };
@@ -944,8 +944,9 @@ var WELT_ZS = window.WELT_ZS = 1320;   // Südrand der Karte Welt (z): bis z ~11
   terrain.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>',
     'vec4 texelColor = mapTexelToLinear(texture2D(map, vUv)); float tl = dot(texelColor.rgb, vec3(0.3, 0.59, 0.11));\n diffuseColor.rgb *= mix(vec3(tl), texelColor.rgb, 0.3) * vec3(16.9, 20.2, 26.3);'); };
   terrain.material.userData.grassGround = true;
+  terrain.userData.liftTerrain = true;   // Welt: sanfte Hügel kommen nach dem Kartenbau dazu (liftWorld in map.js)
   scene.add(terrain);
-  window.terrainHeight = heightAt;
+  window.terrainHeight = window.terrainHeightRaw = heightAt;
 })();
 function decal(x, z, w, d, mat, rot = 0, y = 0.012) {
   const m = new THREE.Mesh(withUv2(new THREE.PlaneGeometry(w, d)), mat);
