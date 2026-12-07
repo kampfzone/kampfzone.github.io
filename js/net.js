@@ -356,7 +356,8 @@ function updateBots(dt, now) {
   for (const b of H.bots) {
     const p = H.players[b.id];
     if (!p || !p.alive) continue;
-    const isEnemy = b.cop ? (id => id === b.cop) : enemiesOf(p);
+    if (b.clerk) continue;   // Verkäufer (robbery.js) stehen nur hinter der Theke
+    const _e = enemiesOf(p), isEnemy = b.cop ? (id => id === b.cop) : (id => _e(id) && !H.players[id].clerk);
     b.think -= dt;
     if (b.think <= 0) {
       b.think = D.think + Math.random() * 0.2;

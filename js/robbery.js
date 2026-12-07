@@ -1,50 +1,81 @@
-// Überfälle (Taste H): Kasse ausräumen oder Tresor knacken + Polizei mit Streifenwagen
+// Überfälle: in den Laden gehen, Verkäufer ausschalten, Kasse aufbrechen (H), Tresor aufbohren (H) – dann kommt die Polizei
 (function () {
   const COOLDOWN = 300000, CHASE_TIME = 90000;
-  const lastRob = {};
   let rob = null, chase = null;
-
-  function places() {
-    const out = [];
-    for (const s of (window.GUN_SHOPS || [])) out.push({ id: 'gun' + s.cx + ',' + s.cz, x: s.cx, z: s.cz, gun: true, s, name: 'Waffenladen', safe: true });
-    out.push({ id: 'tanke', x: 24, z: 33, r: 8, name: 'Tankstelle', safe: true });
-    out.push({ id: 'tanke2', x: 40, z: 545, r: 12, name: 'Tankstelle', safe: true });
-    out.push({ id: 'kiosk1', x: -13, z: -30, r: 4, name: 'Kiosk' }, { id: 'kiosk2', x: 2, z: 11, r: 4, name: 'Kiosk' });
-    out.push({ id: 'mart', x: -88, z: -40, r: 9, name: 'MART 24', safe: true });
-    for (const j of (window.MAP_JOBS || [])) out.push({ id: 'job' + j.id, x: j.x, z: j.z, r: 6, name: 'Firma', safe: true });
-    for (const s of (window.ROB_SPOTS || [])) out.push({ id: 'sp' + Math.round(s.x) + ',' + Math.round(s.z), x: s.x, z: s.z, r: s.r, name: s.name, safe: s.kind === 'big' });
-    return out;
-  }
-  function inside(p) {
-    const dx = me.pos.x - p.x, dz = me.pos.z - p.z;
-    if (p.gun) return Math.abs(dx) < p.s.W / 2 && Math.abs(dz) < p.s.D / 2;
-    return dx * dx + dz * dz < p.r * p.r;
-  }
+  const spots = () => window.ROB_SPOTS || [];
+  const dist = (a, b) => Math.hypot(me.pos.x - a, me.pos.z - b);
   function alive() { const p = typeof H !== 'undefined' && H.players && H.players[myId]; return p ? p.alive !== false : true; }
+  const host = () => typeof isHost !== 'undefined' && isHost;
 
-  // 1. H = Kasse ausräumen (5 s, kleine Beute, stiller Alarm)
-  // 2. nochmal H im selben Laden (wenn er einen Tresor hat) = Tresor aufbohren (12 s, große Beute, lauter Alarm)
+  // ---- Kasse + Tresor als 3D-Teile (erst gebaut, wenn man in der Nähe ist) ----
+  const M = {};
+  function mats() {
+    if (M.reg) return;
+    M.reg = new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.5, metalness: 0.4 });
+    M.scr = new THREE.MeshBasicMaterial({ color: 0x38e07b });
+    M.safe = new THREE.MeshStandardMaterial({ color: 0x4a4f57, roughness: 0.35, metalness: 0.8 });
+    M.gold = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.9 });
+    M.cash = new THREE.MeshStandardMaterial({ color: 0x5fae5a, roughness: 0.8 });
+  }
+  function box(w, h, d, m, x, y, z, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); parent.add(o); return o; }
+  function build(s) {
+    mats(); s.built = true;
+    const gr = groundH(s.reg[0], s.reg[1]);
+    const r = new THREE.Group(); r.position.set(s.reg[0], gr + 1.05, s.reg[1]); scene.add(r);
+    box(0.45, 0.18, 0.4, M.reg, 0, 0.09, 0, r); const scr = box(0.05, 0.22, 0.3, M.scr, 0.15, 0.3, 0, r); scr.rotation.z = 0.3;
+    s.drawer = box(0.4, 0.07, 0.36, M.reg, 0, 0.03, 0, r);
+    const sg = groundH(s.safe[0], s.safe[1]);
+    const sf = new THREE.Group(); sf.position.set(s.safe[0], sg, s.safe[1]); scene.add(sf);
+    box(0.9, 1.0, 0.7, M.safe, 0, 0.5, 0, sf);
+    box(0.85, 0.06, 0.62, M.cash, 0, 0.55, 0, sf); box(0.3, 0.12, 0.2, M.gold, 0.2, 0.62, 0, sf);
+    const front = s.safe[1] > s.z ? -1 : 1;   // Tür zeigt in den Laden
+    s.door = new THREE.Group(); s.door.position.set(-0.45, 0.5, front * 0.36); sf.add(s.door);
+    box(0.9, 0.95, 0.06, M.safe, 0.45, 0, 0, s.door); box(0.12, 0.12, 0.08, M.gold, 0.7, 0, front * 0.05, s.door);
+    s.front = front;
+  }
+
+  // ---- Verkäufer: steht hinter der Theke (ein stiller Bot) ----
+  const CLERK_NAMES = ['Herr Yilmaz', 'Frau Becker', 'Herr Schulz', 'Frau Nowak', 'Herr Weber', 'Frau Klein', 'Herr Popescu', 'Frau Wagner'];
+  function spawnClerk(s) {
+    const id = 'clerk' + (botN++), x = s.clerk[0], z = s.clerk[1], y = groundH(x, z);
+    H.players[id] = { id, name: '[VERKÄUFER] ' + CLERK_NAMES[botN % CLERK_NAMES.length], color: '#e8e8e8', team: -1, clerk: true,
+      x, y, z, ry: Math.atan2(s.reg[0] - x, s.reg[1] - z), rx: 0, hp: 60, alive: true, k: 0, d: 0, bot: true, w: 3, f: 0, lastHit: 0 };
+    H.bots.push({ id, clerk: true, gun: BOT_GUNS[0], pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), onGround: true, yaw: 0, pitch: 0,
+      wp: null, target: null, think: 0, nextShot: 0, strafe: 1, strafeT: 0, stuckT: 0, lastPos: new THREE.Vector3(x, y, z), crouchT: 0 });
+    s.clerkId = id;
+  }
+  function removeBot(id) {
+    delete H.players[id];
+    const i = H.bots.findIndex(b => b.id === id); if (i >= 0) H.bots.splice(i, 1);
+    $('botCount').textContent = H.bots.length;
+  }
+  function clerkAlive(s) { const p = s.clerkId && H.players[s.clerkId]; return !!(p && p.alive); }
+
+  function refill(s) {   // nach 5 Minuten ist der Laden wieder voll
+    s.regDone = s.safeDone = false; s.robbedAt = 0;
+    if (s.drawer) s.drawer.position.x = 0;
+    if (s.door) s.door.rotation.y = 0;
+  }
+
   window.robPress = function () {
     if (typeof running !== 'undefined' && !running) return;
     if (rob) return showMsg('Überfall läuft schon …');
-    const p = places().find(inside);
-    if (!p) return showMsg('Hier gibt es nichts zum Ausrauben');
-    const st = lastRob[p.id];
-    if (st && Date.now() - st.t < COOLDOWN) {
-      if (p.safe && !st.safe) { st.safe = true; startRob(p, 'safe'); return; }
-      return showMsg(p.name + ' ist leer – komm in ' + Math.ceil((st.t + COOLDOWN - Date.now()) / 60000) + ' Min. wieder');
+    for (const s of spots()) {
+      const atReg = dist(s.reg[0], s.reg[1]) < 2.0, atSafe = dist(s.safe[0], s.safe[1]) < 1.9;
+      if (!atReg && !atSafe) continue;
+      if (clerkAlive(s)) return showMsg('👤 Der Verkäufer passt auf – schalte ihn erst aus!');
+      if (atSafe) {
+        if (s.safeDone) return showMsg('Der Tresor ist leer');
+        rob = { s, safe: true, end: Date.now() + 12000, dur: 12000 }; startChase(2, 4); return;
+      }
+      if (s.regDone) return showMsg('Die Kasse ist leer');
+      rob = { s, safe: false, end: Date.now() + 5000, dur: 5000 }; return;
     }
-    lastRob[p.id] = { t: Date.now() };
-    startRob(p, 'kasse');
+    showMsg('Geh in einen Laden: zur Kasse auf der Theke oder zum Tresor hinten an der Wand');
   };
-  function startRob(p, kind) {
-    const safe = kind === 'safe';
-    rob = { p, safe, end: Date.now() + (safe ? 12000 : 5000), dur: safe ? 12000 : 5000 };
-    if (safe) startChase(2, 6);   // Tresor-Alarm: Polizei kommt sofort, mehr Polizei
-  }
   function bar(f) { const n = Math.round(f * 10); return '▰'.repeat(n) + '▱'.repeat(10 - n); }
 
-  // ---- Streifenwagen ----
+  // ---- Polizei mit Streifenwagen ----
   let copPaint = null;
   function makePoliceCar(x, z) {
     if (!copPaint) copPaint = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.4 });
@@ -69,10 +100,11 @@
   }
   window.robChase = () => chase;
   function startChase(nCars, stars) {
-    if (typeof isHost === 'undefined' || !isHost) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
+    if (!host()) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
     if (chase) { chase.end = Date.now() + CHASE_TIME; if (stars > chase.stars) { chase.stars = stars; addCars(nCars); } return; }
     chase = { end: Date.now() + CHASE_TIME, cops: [], cars: [], stars };
     addCars(nCars);
+    showMsg('🚨 Alarm! Die Polizei ist unterwegs!');
   }
   function addCars(n) {
     for (let i = 0; i < n; i++) {
@@ -81,12 +113,8 @@
     }
   }
   function endChase(msg) {
-    for (const id of chase.cops) {
-      delete H.players[id];
-      const i = H.bots.findIndex(b => b.id === id); if (i >= 0) H.bots.splice(i, 1);
-    }
+    for (const id of chase.cops) removeBot(id);
     for (const c of chase.cars) scene.remove(c.v.root);
-    $('botCount').textContent = H.bots.length;
     chase = null; showMsg(msg);
   }
   let lastT = performance.now();
@@ -111,21 +139,40 @@
     }
   }
 
+  let tick = 0;
   setInterval(() => {
+    if (typeof running !== 'undefined' && !running) return;
     const now = Date.now();
+    // Läden in der Nähe: Kasse/Tresor bauen, Verkäufer hinstellen oder wegräumen
+    if (++tick % 10 === 0) for (const s of spots()) {
+      const d = dist(s.x, s.z);
+      if (d < 45 && !s.built) build(s);
+      if (s.robbedAt && now - s.robbedAt > COOLDOWN && d > 40) refill(s);
+      if (!host()) continue;
+      if (s.clerkId && !H.players[s.clerkId]) s.clerkId = null;
+      if (d < 35 && !s.clerkId && !s.robbedAt) spawnClerk(s);
+      else if (s.clerkId && d > 60 && clerkAlive(s)) { removeBot(s.clerkId); s.clerkId = null; }
+    }
+    // Verkäufer erschossen → Alarm
+    for (const s of spots()) if (s.clerkId && H.players[s.clerkId] && !H.players[s.clerkId].alive) {
+      removeBot(s.clerkId); s.clerkId = null; s.robbedAt = s.robbedAt || now;
+      showMsg('💀 Verkäufer ausgeschaltet – schnell zur Kasse (H)!'); startChase(1, 2);
+    }
     if (rob) {
-      const dx = me.pos.x - rob.p.x, dz = me.pos.z - rob.p.z, lim = (rob.p.r || 6) + 4;
-      if (!alive() || dx * dx + dz * dz > lim * lim) { rob = null; showMsg('❌ Überfall abgebrochen – du bist weggelaufen'); }
+      const s = rob.s, t = rob.safe ? s.safe : s.reg;
+      if (!alive() || dist(t[0], t[1]) > 2.8) { rob = null; showMsg('❌ Abgebrochen – bleib an der ' + (t === s.safe ? 'Tresor' : 'Kasse') + '!'); }
       else if (now >= rob.end) {
-        const safe = rob.safe, p = rob.p;
-        const gain = safe ? 800 + Math.floor(Math.random() * 1201) : (p.gun ? 300 : 120 + Math.floor(Math.random() * 231));
-        rob = null;
+        const safe = rob.safe;
+        const gain = safe ? 800 + Math.floor(Math.random() * 1201) : 150 + Math.floor(Math.random() * 251);
+        rob = null; s.robbedAt = s.robbedAt || now;
+        if (safe) { s.safeDone = true; if (s.door) s.door.rotation.y = s.front * -1.7; }
+        else { s.regDone = true; if (s.drawer) s.drawer.position.x = -0.3; }
         shopState.coins += gain; saveShop(); updateCoins(true);
-        showMsg((safe ? '🔓 Tresor geknackt! +' : '💵 Kasse ausgeräumt! +') + gain + ' Münzen' + (!safe && p.safe ? ' – nochmal H: Tresor aufbohren' : ''));
-        if (!safe) startChase(1, 2);   // stiller Alarm
+        showMsg((safe ? '🔓 Tresor geknackt! +' : '💵 Kasse aufgebrochen! +') + gain + ' Münzen' + (safe ? '' : ' – hinten steht noch ein Tresor (H)'));
+        startChase(1, 2);
       } else {
         const f = 1 - (rob.end - now) / rob.dur;
-        showMsg((rob.safe ? '🔩 Tresor wird aufgebohrt ' : '💵 Kasse wird ausgeräumt ') + bar(f) + ' – bleib hier!');
+        showMsg((rob.safe ? '🔩 Tresor wird aufgebohrt ' : '🔨 Kasse wird aufgebrochen ') + bar(f) + ' – bleib hier!');
       }
     }
     if (chase) {
@@ -134,8 +181,8 @@
       if (!alive()) endChase('🚔 Erwischt! Die Polizei hat dich gestellt.');
       else if (now >= chase.end) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
       else if (chase.cops.length && chase.cars.every(c => c.out) && chase.cops.every(id => !H.players[id] || !H.players[id].alive)) endChase('🚔 Polizei besiegt – entkommen!');
-      else if (!rob && now % 1000 < 100) {
-        const near = chase.cars.filter(c => !c.out).map(c => Math.hypot(me.pos.x - c.x, me.pos.z - c.z));
+      else if (!rob && now % 1000 < 50) {
+        const near = chase.cars.filter(c => !c.out).map(c => dist(c.x, c.z));
         showMsg('🚨 ' + '⭐'.repeat(Math.min(5, chase.stars)) + ' FAHNDUNG – entkomme der Polizei! ' + left + ' s' + (near.length ? ' · 🚓 Streifenwagen in ' + Math.round(Math.min(...near)) + ' m' : ''));
       }
     }
