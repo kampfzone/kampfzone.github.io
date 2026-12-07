@@ -1600,6 +1600,7 @@ function weltPlot(px0, px1, zs, face, zMid, wallMat) {
 }
 // Begehbares Geschäftshaus: Laden im Erdgeschoss mit Theke und Regalen, Treppen nach oben, Markise, Schild
 function cityShop(bx, bz, w, d, floors, mat, faceS, shopName, colors) {
+  (window.ROB_SPOTS = window.ROB_SPOTS || []).push({ x: bx, z: bz, r: Math.max(w, d) / 2 + 1, name: shopName, kind: 'big' });
   building(bx, bz, w, d, floors, mat, faceS ? { s: [-w / 4, w / 4] } : { n: [-w / 4, w / 4] }, { crates: 0 });
   const fz = faceS ? bz + d / 2 : bz - d / 2, out = faceS ? 1 : -1, rot = faceS ? 0 : Math.PI;
   tkSign(bx, 3.0, fz + out * 0.06, Math.min(w - 2, 9), 0.9, rot, tkSignMat(shopName, colors[0], colors[1], false));
@@ -1995,6 +1996,7 @@ function euHouse(cx, cz, w, d, floors, alongX, face) {
     for (let f = 0; f < nF; f += 4) { const n = Math.min(4, nF - f);
       if (tkMat) addBox(x, y + f * FLOOR_H, z, bw, n * FLOOR_H, bd, tkMat, 16, { round: 0 }); else atlasBox(x, y + f * FLOOR_H, z, bw, n * FLOOR_H, bd, cell); }
   };
+  if (shop) (window.ROB_SPOTS = window.ROB_SPOTS || []).push({ x: cx, z: cz, r: Math.max(bx, bz) / 2 + 3, name: 'Laden', kind: 'shop' });
   if (shop) { const sd = Math.floor(srand() * 8); atlasBox(cx, 0, cz, bx, FLOOR_H, bz, 14 + (sd >> 2), (3 - (sd & 3)) * 0.25); }   // eine von 8 Ladenzeilen
   else block(cx, 0, cz, bx, 1, bz);
   block(cx, FLOOR_H, cz, bx, mainF - 1, bz);
