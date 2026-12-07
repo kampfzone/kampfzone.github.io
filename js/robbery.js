@@ -67,15 +67,16 @@
     chase.cops.push(id);
     $('botCount').textContent = H.bots.length;
   }
+  window.robChase = () => chase;
   function startChase(nCars, stars) {
-    if (typeof isHost === 'undefined' || !isHost) return;
+    if (typeof isHost === 'undefined' || !isHost) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
     if (chase) { chase.end = Date.now() + CHASE_TIME; if (stars > chase.stars) { chase.stars = stars; addCars(nCars); } return; }
     chase = { end: Date.now() + CHASE_TIME, cops: [], cars: [], stars };
     addCars(nCars);
   }
   function addCars(n) {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, d = 70 + Math.random() * 20;
+      const a = Math.random() * Math.PI * 2, d = 45 + Math.random() * 15;
       chase.cars.push(makePoliceCar(me.pos.x + Math.cos(a) * d, me.pos.z + Math.sin(a) * d));
     }
   }
@@ -102,7 +103,7 @@
         spawnCop(c.x + sx, c.z + sz); spawnCop(c.x - sx, c.z - sz);
         continue;
       }
-      const sp = Math.min(22, d) * dt;
+      const sp = Math.min(13, d) * dt;
       c.x += dx / d * sp; c.z += dz / d * sp;
       c.v.root.position.set(c.x, groundH(c.x, c.z), c.z);
       c.v.root.rotation.y = Math.atan2(-dz, dx);
@@ -133,7 +134,10 @@
       if (!alive()) endChase('🚔 Erwischt! Die Polizei hat dich gestellt.');
       else if (now >= chase.end) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
       else if (chase.cops.length && chase.cars.every(c => c.out) && chase.cops.every(id => !H.players[id] || !H.players[id].alive)) endChase('🚔 Polizei besiegt – entkommen!');
-      else if (!rob && now % 1000 < 100) showMsg('🚨 ' + '⭐'.repeat(Math.min(5, chase.stars)) + ' FAHNDUNG – entkomme der Polizei! ' + left + ' s');
+      else if (!rob && now % 1000 < 100) {
+        const near = chase.cars.filter(c => !c.out).map(c => Math.hypot(me.pos.x - c.x, me.pos.z - c.z));
+        showMsg('🚨 ' + '⭐'.repeat(Math.min(5, chase.stars)) + ' FAHNDUNG – entkomme der Polizei! ' + left + ' s' + (near.length ? ' · 🚓 Streifenwagen in ' + Math.round(Math.min(...near)) + ' m' : ''));
+      }
     }
   }, 50);
 })();
