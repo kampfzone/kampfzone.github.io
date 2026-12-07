@@ -356,7 +356,7 @@ function updateBots(dt, now) {
   for (const b of H.bots) {
     const p = H.players[b.id];
     if (!p || !p.alive) continue;
-    const isEnemy = enemiesOf(p);
+    const isEnemy = b.cop ? (id => id === b.cop) : enemiesOf(p);
     b.think -= dt;
     if (b.think <= 0) {
       b.think = D.think + Math.random() * 0.2;

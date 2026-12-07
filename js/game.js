@@ -240,6 +240,7 @@ document.addEventListener('mousemove', e => {
    Jede Aktion hat bis zu 2 Tasten. Eine „Taste“ kann eine Tastaturtaste, eine Maustaste (Mouse0 … Mouse4) oder das Mausrad (WheelUp/WheelDown) sein.
    Gehaltene Aktionen landen in keys[…] unter festen Namen (keys.KeyW = vorwärts usw.), damit Spiel, Fahrzeuge und Controller gleich bleiben. */
 const KB_ACTIONS = [
+  ['rob', 'Laden ausrauben', ['KeyH', ''], null],
   ['forward', 'Vorwärts / Gas', ['KeyW', ''], 'KeyW'], ['back', 'Rückwärts / Bremse', ['KeyS', ''], 'KeyS'],
   ['left', 'Links / Lenken links', ['KeyA', ''], 'KeyA'], ['right', 'Rechts / Lenken rechts', ['KeyD', ''], 'KeyD'],
   ['jump', 'Springen / Wheelie', ['Space', ''], 'Space'], ['handbrake', 'Handbremse (Auto)', ['Space', ''], 'Handbrake'],
@@ -284,6 +285,7 @@ function kbName(code) {
 const kbK = a => kbName(KB[a][0] || KB[a][1]);   // Name der (ersten) Taste einer Aktion, für Hinweise
 // Aktion auslösen (auch vom Mausrad)
 function kbDown(a, repeat) {
+  if (a === 'rob') { if (!repeat && window.robPress) robPress(); return; }
   if (a === 'board') { $('board').classList.remove('hidden'); renderBoard(); return; }
   if (a === 'inv') { if (!repeat) toggleInventory(); return; }
   if (a === 'map') { if (!repeat && window.setRadarSize) setRadarSize(RADAR.size + 1); return; }
