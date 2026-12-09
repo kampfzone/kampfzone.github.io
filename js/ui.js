@@ -419,3 +419,54 @@ function frame(t) {
   fpsTick(t);
 }
 requestAnimationFrame(frame);
+
+/* ======================= Neues Startmenü (Dez. 2026): Reiter, Spieler-Karte, Karten-Kacheln, Neuigkeiten ======================= */
+(function () {
+  const MAPS = {   // Kachel-Bild: Farbverlauf + Symbol
+    tokio: ['Tokio', 'Große Stadt mit Hochstraße', '🗼', 'linear-gradient(160deg,#3a1d5c,#d2386c 60%,#ff9a3c)'],
+    hafen: ['Hafenviertel', 'Klassisch, mit Simson-Crosspark', '⚓', 'linear-gradient(160deg,#0d2a44,#1f6f8b 55%,#c9a46a)'],
+    welt: ['Welt', 'Riesig: Stadt, Dorf, Wald, Jobs', '🌍', 'linear-gradient(160deg,#0f3d2a,#2f8f4e 55%,#8fd0ff)'],
+    kreppendorf: ['Kreppendorf', 'Echtes Dorf an der Zenn', '🏡', 'linear-gradient(160deg,#27401c,#6b9a3a 55%,#e8d58a)'],
+    sonnenhof: ['Sonnenhof', 'Echtes Wohngebiet in Veitsbronn', '🏘️', 'linear-gradient(160deg,#4a2a14,#c0702a 55%,#ffd27a)'] };
+  const sel = $('mapIn'), box = $('mapCards');
+  if (sel && box) {
+    for (const o of sel.options) {
+      const m = MAPS[o.value] || [o.textContent, '', '🗺️', 'linear-gradient(160deg,#1a2230,#3a4a60)'];
+      const c = document.createElement('div'); c.className = 'mapCard'; c.dataset.map = o.value; c.tabIndex = 0;
+      c.innerHTML = `<div class="mcArt" style="background:${m[3]}">${m[2]}</div><div class="mcName">${m[0]}<small>${m[1]}</small></div>`;
+      c.onclick = () => { if (sel.value === o.value) return; sel.value = o.value; sel.dispatchEvent(new Event('change')); mark(); };
+      box.appendChild(c);
+    }
+    const mark = () => { for (const c of box.children) c.classList.toggle('on', c.dataset.map === sel.value); };
+    mark(); sel.addEventListener('change', mark);
+  }
+  // Reiter: „Spielen“ schließt alle Fenster, Werkstatt öffnet die Waffen-Werkstatt
+  const tabs = document.querySelectorAll('#menuTabs .mTab');
+  for (const t of tabs) t.addEventListener('click', () => { for (const x of tabs) x.classList.toggle('on', x === t); });
+  $('tabPlay').onclick = () => { for (const id of ['shop', 'settings', 'inv', 'boerse', 'attach']) { const e = $(id); if (e) e.classList.add('hidden'); } $('menuNews').classList.add('closed'); };
+  $('btnWerk1').onclick = () => { if (window.openAttach) openAttach(); else if (typeof openShop === 'function') openShop(); };
+  // nach dem Schließen eines Fensters wieder „Spielen“ markieren
+  new MutationObserver(() => {
+    const open = ['shop', 'settings', 'inv', 'boerse', 'attach'].some(id => $(id) && !$(id).classList.contains('hidden'));
+    if (!open) for (const x of tabs) x.classList.toggle('on', x.id === 'tabPlay');
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+  // Neuigkeiten-Schublade und Steuerungs-Hilfe
+  $('btnNews').onclick = () => $('menuNews').classList.toggle('closed');
+  $('newsClose').onclick = () => $('menuNews').classList.add('closed');
+  $('btnHelp').onclick = () => $('menuHelp').classList.toggle('hidden');
+  if (window.LANG === 'en') $('btnNews').classList.add('hidden');   // Neuigkeiten gibt es nur auf Deutsch
+  // Spieler-Karte: Name, Level (Erfahrung = verdiente Coins), Coins
+  const nameIn = $('nameIn');
+  const upName = () => { const n = (nameIn.value || '').trim() || 'Spieler'; $('pcName').textContent = n; $('pcAva').textContent = n[0].toUpperCase(); };
+  nameIn.addEventListener('input', upName); setTimeout(upName, 0);
+  let last = null;
+  const upLv = () => {
+    const c = parseInt(String($('menuCoins').textContent).replace(/\D/g, ''), 10) || 0;
+    let xp = 0; try { xp = +localStorage.getItem('kz_xp') || 0; } catch (e) {}
+    if (last !== null && c > last) { xp += c - last; try { localStorage.setItem('kz_xp', String(xp)); } catch (e) {} }
+    last = c;
+    const lv = Math.floor(Math.sqrt(xp / 250)) + 1, a = 250 * (lv - 1) ** 2, b = 250 * lv ** 2;
+    $('pcLevel').textContent = lv; $('pcXp').style.width = Math.round((xp - a) / (b - a) * 100) + '%';
+  };
+  new MutationObserver(upLv).observe($('menuCoins'), { childList: true, characterData: true, subtree: true }); upLv();
+})();

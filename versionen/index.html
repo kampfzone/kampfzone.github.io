@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kampfzone – alle Versionen</title>
+<style>
+  body { margin: 0; background: #0d120f; color: #e8e8e8; font: 16px Segoe UI, Arial, sans-serif; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px; }
+  h1 { color: #ffcc33; font-size: 26px; margin: 8px 0 4px; }
+  p.info { color: #aaa; margin: 0 0 16px; font-size: 14px; }
+  a.v { display: flex; justify-content: space-between; gap: 10px; padding: 11px 14px; margin: 6px 0; background: #1b231d; border-radius: 8px; color: #e8e8e8; text-decoration: none; }
+  a.v:hover { background: #2a3a2d; }
+  a.v b { color: #ffcc33; font-weight: 600; }
+  a.v span { color: #9a9; font-size: 14px; text-align: right; }
+  a.back { color: #ffcc33; }
+  #msg { color: #f88; }
+</style>
+</head>
+<body>
+<div class="wrap" id="list">
+  <a class="back" href="../">← Zurück zum aktuellen Spiel</a>
+  <h1>🕰️ Alle Versionen</h1>
+  <p class="info">Klicke auf eine Version, um genau diese zu spielen. Jede alte Version hat ihren eigenen Spielstand – deine Münzen im aktuellen Spiel bleiben sicher.</p>
+  <div id="msg">Lade Liste …</div>
+  <div id="items"></div>
+</div>
+<script>
+(function () {
+  var REPO = 'kampfzone/kampfzone.github.io';
+  var q = new URLSearchParams(location.search);
+  var sha = q.get('b');
+
+  function fmt(build) {   // 20261113-181713 -> 13.11.2026, 18:17 Uhr
+    var m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(build || '');
+    if (!m) return build;
+    return (+m[3]) + '.' + (+m[2]) + '.' + m[1] + (m[4] + m[5] === '0000' ? '' : ', ' + m[4] + ':' + m[5] + ' Uhr');
+  }
+
+  if (!sha) {   // ---------- Liste ----------
+    fetch('versionen.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (list) {
+      var box = document.getElementById('items'), html = '';
+      list.forEach(function (v, i) {
+        var href = v.url ? v.url : '?b=' + v.sha + '&n=' + encodeURIComponent(v.build);
+        var label = i === 0 ? 'neueste Version' : (v.note || '');
+        html += '<a class="v" href="' + href + '"><b>' + fmt(v.build) + '</b><span>' + label + '</span></a>';
+      });
+      box.innerHTML = html;
+      document.getElementById('msg').textContent = list.length + ' Versionen';
+      document.getElementById('msg').style.color = '#9a9';
+    }).catch(function () { document.getElementById('msg').textContent = 'Liste konnte nicht geladen werden.'; });
+    return;
+  }
+
+  // ---------- Eine alte Version starten ----------
+  if (!/^[0-9a-f]{7,40}$/.test(sha)) { document.getElementById('msg').textContent = 'Unbekannte Version.'; return; }
+  document.getElementById('list').innerHTML = '<p style="color:#ffcc33;font-size:20px;text-align:center;margin-top:30vh">Lade Version ' + fmt(q.get('n')) + ' …</p>';
+  var base = 'https://cdn.jsdelivr.net/gh/' + REPO + '@' + sha + '/';
+  var prefix = 'kzv_' + sha.slice(0, 8) + ':';   // eigener Spielstand pro Version
+
+  // Speicher-Weiche: localStorage/sessionStorage bekommen ein eigenes Fach für diese Version
+  var shim = '(' + function (prefix) {
+    if (window.__kzvShim) return; window.__kzvShim = 1;
+    function wrap(real) {
+      function keys() { var a = []; for (var i = 0; i < real.length; i++) { var k = real.key(i); if (k && k.indexOf(prefix) === 0) a.push(k.slice(prefix.length)); } return a; }
+      var api = {
+        getItem: function (k) { return real.getItem(prefix + k); },
+        setItem: function (k, v) { real.setItem(prefix + k, String(v)); },
+        removeItem: function (k) { real.removeItem(prefix + k); },
+        clear: function () { keys().forEach(function (k) { real.removeItem(prefix + k); }); },
+        key: function (i) { return keys()[i] === undefined ? null : keys()[i]; }
+      };
+      return new Proxy(api, {
+        get: function (t, p) { if (p === 'length') return keys().length; if (p in t || typeof p !== 'string') return t[p]; var v = real.getItem(prefix + p); return v === null ? undefined : v; },
+        set: function (t, p, v) { real.setItem(prefix + p, String(v)); return true; },
+        deleteProperty: function (t, p) { real.removeItem(prefix + p); return true; },
+        has: function (t, p) { return p in t || real.getItem(prefix + p) !== null; },
+        ownKeys: function () { return keys(); },
+        getOwnPropertyDescriptor: function (t, p) { var v = real.getItem(prefix + p); return v === null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; }
+      });
+    }
+    try {
+      var ls = wrap(window.localStorage), ss = wrap(window.sessionStorage);
+      Object.defineProperty(window, 'localStorage', { get: function () { return ls; }, configurable: true });
+      Object.defineProperty(window, 'sessionStorage', { get: function () { return ss; }, configurable: true });
+    } catch (e) {}
+    try { if (navigator.serviceWorker) navigator.serviceWorker.register = function () { return Promise.reject(new Error('alte Version')); }; } catch (e) {}
+  } + ')(' + JSON.stringify(prefix) + ');';
+  eval(shim);   // gleich hier, damit die Weiche auch nach document.open gilt
+
+  fetch(base + 'index.html').then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (h) {
+    var inject = '<base href="' + base + '"><script>' + shim + '<\/script>';
+    h = /<head[^>]*>/i.test(h) ? h.replace(/<head[^>]*>/i, function (m) { return m + inject; }) : inject + h;
+    document.open(); document.write(h); document.close();
+  }).catch(function () {
+    document.getElementById('list').innerHTML = '<p style="color:#f88;text-align:center;margin-top:30vh">Diese Version konnte nicht geladen werden.<br><br><a class="back" href="./">← Zur Versionsliste</a></p>';
+  });
+})();
+</script>
+</body>
+</html>
