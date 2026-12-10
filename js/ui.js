@@ -378,7 +378,7 @@ let last = performance.now();
 camera.position.set(0, 18, 34); camera.lookAt(0, 0, 0);
 function frame(t) {
   requestAnimationFrame(frame);
-  if (window.KZ_KART && t - last < 31) return;   // „Kartoffel“: höchstens ~30 Bilder pro Sekunde
+  if (window.KZ_FPSCAP && t - last < 1000 / KZ_FPSCAP - 2) return;   // FPS-Grenze (Grafikmenü; „Kartoffel“: 30)
   const dt =Math.min(0.05, (t - last) / 1000); last = t;
   const now = t / 1000;
   if (window.pollGamepad) pollGamepad(dt);   // Controller (gamepad.js)

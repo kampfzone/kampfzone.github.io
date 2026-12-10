@@ -82,9 +82,9 @@
     if (multi && isGL2 && THREE.WebGLMultisampleRenderTarget) { const rt = new THREE.WebGLMultisampleRenderTarget(w, h, o); rt.samples = 4; return rt; }
     return new THREE.WebGLRenderTarget(w, h, o);
   }
-  function ensure(level) {
+  function ensure(st) {
     renderer.getDrawingBufferSize(sz);
-    const ultra = !!window.KZ_ULTRA && isGL2, w = sz.x | 0, h = sz.y | 0, wantMs = gfx === 'high' && !ultra;   // echte Kantenglättung (teuer) nur in „Hoch“, sonst FXAA
+    const ultra = st.ssao && isGL2, w = sz.x | 0, h = sz.y | 0, wantMs = st.aa === 'msaa' && !ultra;   // echte Kantenglättung (teuer) nur in „Hoch“, sonst FXAA
     const key = wantMs ? 1 : ultra ? 2 : 0;
     if (rtScene && w === W && h === H && ms === key) return;
     for (const r of [rtScene, rtA, rtB, rtAO, rtAO2]) if (r) r.dispose();
@@ -100,17 +100,25 @@
     brightMat.uniforms.uPx.value.set(1 / w, 1 / h); finalMat.uniforms.uPx.value.set(1 / w, 1 / h);
   }
   const pass = (mat, target) => { quad.material = mat; renderer.setRenderTarget(target); renderer.render(qScene, qCam); };
+  // Einzel-Einstellungen aus dem Grafikmenü (gfxmenu.js): window.KZ_PFX = { bloom, ssao, grade, aa } – null = wie die Grafikstufe
+  const G0 = { con: 0.3, sat: 1.08, grade: 1, vig: 0.32 };
+  function state() {
+    const level = LEVEL[gfx] || 0, P = window.KZ_PFX || {}, pick = (v, d) => v === null || v === undefined ? d : v;
+    return { bloom: pick(P.bloom, level >= 2), grade: pick(P.grade, level >= 1), ssao: pick(P.ssao, !!window.KZ_ULTRA),
+      aa: pick(P.aa, gfx === 'high' && !window.KZ_ULTRA ? 'msaa' : level ? 'fxaa' : 'off') };
+  }
   window.postRender = () => {
-    const level = LEVEL[gfx] || 0;
-    if (!level) { renderer.render(scene, camera); return; }
-    ensure(level);
+    const st = state();
+    if (!st.bloom && !st.grade && !st.ssao && st.aa === 'off') { renderer.render(scene, camera); return; }
+    ensure(st);
+    const u = finalMat.uniforms; u.uCon.value = st.grade ? G0.con : 0; u.uSat.value = st.grade ? G0.sat : 1; u.uGrade.value = st.grade ? G0.grade : 0; u.uVig.value = st.grade ? G0.vig : 0;
     renderer.setRenderTarget(rtScene); renderer.render(scene, camera);
     let src = rtScene;
     if (rtAO) {
       aoMat.uniforms.tDepth.value = rtScene.depthTexture; aoMat.uniforms.uNear.value = camera.near; aoMat.uniforms.uFar.value = camera.far; pass(aoMat, rtAO);
       aoBlurMat.uniforms.tDiffuse.value = rtAO.texture; aoBlurMat.uniforms.tScene.value = rtScene.texture; pass(aoBlurMat, rtAO2); src = rtAO2;
     }
-    const bloom = level >= 2;
+    const bloom = st.bloom;
     if (bloom) {
       brightMat.uniforms.tDiffuse.value = src.texture; pass(brightMat, rtA);
       const px = 1 / rtA.width, py = 1 / rtA.height;
@@ -120,7 +128,7 @@
       }
     }
     finalMat.uniforms.tScene.value = src.texture; finalMat.uniforms.tBloom.value = rtA.texture; finalMat.uniforms.uBloom.value = bloom ? 0.55 : 0;
-    finalMat.uniforms.uFxaa.value = rtScene.isWebGLMultisampleRenderTarget ? 0 : 1;
+    finalMat.uniforms.uFxaa.value = rtScene.isWebGLMultisampleRenderTarget || st.aa === 'off' ? 0 : 1;
     pass(finalMat, null);
   };
   window.POSTFX = { finalMat, brightMat };   // zum Feinjustieren

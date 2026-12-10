@@ -24,7 +24,7 @@
 function buildVeitsbronnMap() {
   const D = window.VEITS, R = D.R, T = D.T, NT = D.NT, H = window.krepH;
   addHillRegion({ x0: -R - 2, x1: R + 2, z0: -R - 2, z1: R + 2, fn: H });
-  scene.fog.near = 160; scene.fog.far = 1050; camera.far = 1150; camera.updateProjectionMatrix();
+  scene.fog.near = 130; scene.fog.far = 760; camera.far = 800; camera.updateProjectionMatrix();   // Dunst wie auf der Karte Welt, nur weiter (große Karte)
 
   /* --- Kollision: Häuser (Dachhöhe im 1-m-Raster), Baumstämme, Kartenrand --- */
   const B = window.VEITS_BOXES;
@@ -74,11 +74,42 @@ function buildVeitsbronnMap() {
   const WALL_PLAIN = new THREE.MeshStandardMaterial({ map: tintedTex('concrete', 0xffffff), vertexColors: true, side: THREE.DoubleSide, roughness: 0.92 });
   const HOUSE_COLS = ['#e6d6aa', '#d8ae66', '#d69c7a', '#b9b6ae', '#c7a376', '#ecdfa0', '#b5c19a', '#c48664', '#e4e0d6', '#b3bec6', '#dcc49a', '#cf9f5a', '#d9b9a0', '#a9a49a']
     .map(h => new THREE.Color(h).lerp(new THREE.Color('#d6d2ca'), 0.3).convertSRGBToLinear());
+  /* Wie auf der Karte „Welt“: Asphalt mit Randlinien, Pflaster-Gehweg mit Bordstein, Feldwege, Ziegeldächer */
+  const PAVE = canvasTex((g, s) => {
+    g.fillStyle = '#6a6862'; g.fillRect(0, 0, s, s);
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const l = 0.9 + Math.random() * 0.14; g.fillStyle = `rgb(${132 * l | 0},${129 * l | 0},${122 * l | 0})`; g.fillRect(x * s / 4 + 2, y * s / 4 + 2, s / 4 - 4, s / 4 - 4); }
+  }, 256);
+  const RM = {
+    Strasse: pbr('asphalt', 3, { mat: { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } }),
+    Feldweg: pbr('asphalt', 3, { map: tintedTex('asphalt', 0x6e5034), mat: { color: new THREE.Color(0.68, 0.6, 0.52), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, normalScale: 1.6 }),
+    Gehweg: new THREE.MeshStandardMaterial({ map: PAVE, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    Bordstein: new THREE.MeshStandardMaterial({ color: 0xb4b2ab, roughness: 0.85 }),
+    Markierung: new THREE.MeshStandardMaterial({ color: 0xe0ded4, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }),
+    Beton: pbr('concrete', 2.7, { mat: { side: THREE.DoubleSide } }),
+    Laterne: new THREE.MeshStandardMaterial({ color: 0x3a3e42, roughness: 0.5, metalness: 0.6 }),
+    Leuchte: LAMP_MAT,
+    Sockel: pbr('concrete', 1.5, { mat: { color: new THREE.Color(0.36, 0.35, 0.34), side: THREE.DoubleSide } }),
+    Dach: pbr('roof', 2.5, { mat: { vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(1.25, 1.25, 1.25) } }),
+  };
+  const SHARED = new Set([WALL, WALL_PLAIN, ...Object.values(RM)]);
+  // Boden wie „Welt“: Gras-Foto in 5-m-Kacheln, eingefärbt mit der gemalten Flächenfarbe (Felder, Wald, Wasser) aus Blender
+  const GRASS = tintedTex('grass', 0x587a34);
+  const groundWelt = paint => {
+    const m = pbr('grass', 2, { map: GRASS }); m.userData.grassGround = false; m.userData.paint = paint;
+    m.onBeforeCompile = sh => { sh.uniforms.paintMap = { value: paint };
+      sh.fragmentShader = 'uniform sampler2D paintMap;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+        `vec4 texelColor = mapTexelToLinear(texture2D(map, vUv * 80.0));
+         vec3 pc = pow(texture2D(paintMap, vUv).rgb, vec3(2.2)); vec3 ref = pow(vec3(0.34, 0.47, 0.20), vec3(2.2));
+         texelColor.rgb *= clamp(pc / ref, 0.0, 3.0) * 0.88; diffuseColor *= texelColor;`)
+        .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>'); };
+    return m; };
   const fixMats = (root, near) => {
     root.traverse(o => {
       if (!o.isMesh) return;
       const nm = (o.material.name || '').replace(/\.\d+$/, '');
-      if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();   // Luftbild flach von der Seite: scharf bleiben
+      if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      if (!o.geometry.attributes.uv2 && o.geometry.attributes.uv) o.geometry.setAttribute('uv2', o.geometry.attributes.uv);
+      if (RM[nm]) { o.material = RM[nm]; o.receiveShadow = true; o.castShadow = near && (nm === 'Dach' || nm === 'Laterne' || nm === 'Beton'); o.matrixAutoUpdate = false; o.updateMatrix(); return; }
       const ca = o.geometry.attributes.color;
       if (ca && !o.geometry.userData.satur) {   // Putzfarben kräftiger (sonst wirkt alles weiß)
         o.geometry.userData.satur = 1; const a = ca.array, mx = ca.normalized ? (a instanceof Uint16Array ? 65535 : 255) : 1;
@@ -89,8 +120,7 @@ function buildVeitsbronnMap() {
         }
         ca.needsUpdate = true;
       }
-      if (nm === 'Boden') { o.material = groundMat(o.material.map); o.receiveShadow = true; o.castShadow = false; }
-      else if (nm === 'Dach') { const m = o.material.map; o.material = new THREE.MeshStandardMaterial({ map: m, roughness: 0.82, side: THREE.DoubleSide, color: new THREE.Color(0.58, 0.56, 0.56) }); o.castShadow = near; o.receiveShadow = true; }
+      if (nm === 'Boden') { o.material = groundWelt(o.material.map); o.receiveShadow = true; o.castShadow = false; }
       else if (nm === 'Wand') { o.material = WALL; o.castShadow = near; o.receiveShadow = true; }
       else if (nm === 'WandOhne') { o.material = WALL_PLAIN; o.castShadow = near; o.receiveShadow = true; }
       o.matrixAutoUpdate = false; o.updateMatrix();
@@ -125,16 +155,16 @@ function buildVeitsbronnMap() {
   /* --- Kachel-Streaming: nah (2 m Gelände, 2048er Luftbild) im Umkreis, fern (8 m, 512er) bis in den Dunst --- */
   const loader = new THREE.GLTFLoader();
   if (THREE.DRACOLoader) { const dr = new THREE.DRACOLoader(); dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/'); loader.setDRACOLoader(dr); }
-  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 1250;
+  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 820;
   const tiles = [];
   for (let i = 0; i < NT; i++) for (let j = 0; j < NT; j++) tiles.push({ key: `${i}_${j}`, x0: -R + i * T, z0: -R + j * T, near: null, far: null, trees: null, busy: false, farBusy: false });
   const dist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - T), Math.max(t.z0 - z, 0, z - t.z0 - T));
-  const disposeTree = o => o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); const m = c.material; if (m.map && m !== WALL && m !== WALL_PLAIN) m.map.dispose(); if (m !== WALL && m !== WALL_PLAIN) m.dispose(); } });
+  const disposeTree = o => o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); const m = c.material; if (SHARED.has(m)) return; if (m.userData.paint) { m.userData.paint.dispose(); m.dispose(); return; } if (m.map) m.map.dispose(); m.dispose(); } });
   let active = 0, loadedFar = 0;
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261210-195300`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261210-202423`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');

@@ -217,7 +217,7 @@ const LAMP_MAT = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xf
 
 /* Nadelbäume aus Ästen mit Nadel-Textur.
    Karte „Welt“: Fichte aus Blender (js/trees-blender.js, tools/blender_fichte.py) – Äste aus Zweig-Karten mit Fichtenzweig-Textur */
-const BLF = MAP_ID === 'welt' && !/nobl/.test(location.search) && window.BL_FICHTE;
+const BLF = (MAP_ID === 'welt' || MAP_ID === 'veitsbronn') && !/nobl/.test(location.search) && window.BL_FICHTE && (() => { try { return JSON.parse(localStorage.getItem('kz_gfxc') || '{}').blender !== 'off'; } catch (e) { return true; } })() && window.BL_FICHTE;   // am Ende das Objekt selbst (nicht true)   // Grafikmenü: Blender-Bäume aus
 if (BLF) TEX.spruce = canvasTex((g, s) => {   // ein Fichtenzweig: u = vom Ast zur Spitze, v = quer
   g.clearRect(0, 0, s, s);
   const twig = (x0, y0, x1, y1, w, n, dens) => {
@@ -4237,7 +4237,7 @@ function potatoTick(dt) {
   swapMats(true);
 }
 const gfxLow = () => gfx === 'low' || gfx === 'potato';
-const gfxClean = () => gfx === 'clean' || !!window.KZ_KART;
+const gfxClean = () => window.KZ_NOTREES !== undefined ? window.KZ_NOTREES : gfx === 'clean' || !!window.KZ_KART;   // KZ_NOTREES: Grafikmenü
 /* „Klar & schnell“: Laub, Nadeln, Gras, Büsche und Schilf ausblenden (Stämme, Steine und Hecken bleiben – die sind fest)
    und Relief-Texturen (Normal-/Rauheits-/AO-Karten) abschalten. Beim Wechsel zurück kommt alles wieder. */
 let FOLIAGE = null;
@@ -4280,10 +4280,16 @@ function setRelief(off) {
     }
   }
 }
+// Foto-Himmel + Spiegelungen an/aus (aus: einfarbiger Himmel in Dunstfarbe)
+function setSkyOn(on) {
+  window.KZ_NOSKY = !on;
+  if (!on) { if (scene.environment) { window.KZ_ENV = scene.environment; scene.environment = null; } scene.background = scene.fog.color; if (window.SKY_DOME) SKY_DOME.visible = false; skyMesh.visible = false; }
+  else if (window.KZ_ENV !== undefined && !scene.environment) { scene.environment = window.KZ_ENV; if (window.SKY_DOME) { SKY_DOME.visible = true; scene.background = null; } else skyMesh.visible = true; }
+}
 // Grafikstufen: Hoch / Mittel / Leistung / Klar & schnell / Niedrig / Sehr niedrig
 function applyGfx(v) {
   const wasPotato = gfx === 'potato' && LAMB.size, wasClean = gfx === 'clean' || !!window.KZ_WASKART;
-  const K = v === 'kartoffel'; window.KZ_KART = K; window.KZ_WASKART = K; if (K) v = 'potato';   // „Kartoffel“ = Sehr niedrig, nur noch viel einfacher
+  const K = v === 'kartoffel'; window.KZ_KART = K; window.KZ_NOFX = K; window.KZ_SIMPLECHAR = K; window.KZ_FPSCAP = K ? 30 : 0; window.KZ_WASKART = K; if (K) v = 'potato';   // „Kartoffel“ = Sehr niedrig, nur noch viel einfacher
   gfx = v;
   const dpr = devicePixelRatio || 1, C = v === 'clean' || K, thr = v === 'perf' || C;
   // „Klar & schnell“: 80 % Auflösung (die Kantenglättung im Kino-Look hält das Bild trotzdem sauber)
@@ -4302,8 +4308,7 @@ function applyGfx(v) {
   camera.far = P ? scene.fog.far + 10 : C ? FOG0.cam * 0.8 : FOG0.cam; camera.updateProjectionMatrix();
   CULL_DIST = K ? Math.min(110, scene.fog.far + 10) : P ? 150 : v === 'low' ? 200 : C ? 165 : thr ? 215 : FOG0.cull;
   // „Kartoffel“: kein Foto-Himmel und keine Umgebungsspiegelung – einfarbiger Himmel in Dunstfarbe
-  if (K) { if (scene.environment) { window.KZ_ENV = scene.environment; scene.environment = null; } scene.background = scene.fog.color; if (window.SKY_DOME) SKY_DOME.visible = false; skyMesh.visible = false; }
-  else if (wasClean && window.KZ_ENV !== undefined) { scene.environment = window.KZ_ENV; if (window.SKY_DOME) { SKY_DOME.visible = true; scene.background = null; } else skyMesh.visible = true; }
+  setSkyOn(!K);
   if (P) swapMats(true); else if (wasPotato) swapMats(false);
   if (C || wasClean) { for (const o of foliageList()) o.visible = !C; setRelief(C); setTreeBoxes(!C); }   // „Klar & schnell“ an/aus
   const size = v === 'high' ? 2048 : 1024;
@@ -4313,6 +4318,7 @@ function applyGfx(v) {
   }
   $('gfxIn').value = K ? 'kartoffel' : v;
   try { localStorage.setItem('kz_gfx2', K ? 'kartoffel' : v); } catch (e) {}
+  if (window.applyGfxCustom) applyGfxCustom();   // Einzel-Einstellungen aus dem Grafikmenü (gfxmenu.js) obendrauf
 }
 let gfx = TOUCH ? 'low' : 'medium';   // Handys starten mit niedriger Grafik
 try { gfx = localStorage.getItem('kz_gfx2') || gfx; } catch (e) {}

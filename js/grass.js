@@ -236,7 +236,7 @@ float grDens(float f) { return f < 0.3 ? 1.0 : 1.0 - (f - 0.3) / 0.7 * 0.75; }
 
   /* --- 5) Jedes Bild: im Menü die Karte vorbereiten; im Spiel bei Bewegung neu verteilen --- */
   window.grassTick = dt => {
-    const L = LEVELS[typeof gfx === 'string' ? gfx : 'medium'];
+    const L = LEVELS[window.KZ_GRASS || (typeof gfx === 'string' ? gfx : 'medium')];   // KZ_GRASS: Grafikmenü ('off' = kein Gras)
     const cp = camera.position;
     const tH = window.terrainHeight ? Math.max(0, window.terrainHeight(cp.x, cp.z)) : 0;
     patchTufts(); TU.uCam.value.copy(cp);
