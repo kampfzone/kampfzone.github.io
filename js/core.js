@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261209-180053 durch eine Versionsnummer ersetzt */
-const BUILD = '20261209-180053';
+/* Update-Prüfung: beim Veröffentlichen wird 20261210-173539 durch eine Versionsnummer ersetzt */
+const BUILD = '20261210-173539';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };
@@ -688,6 +688,8 @@ new THREE.RGBELoader(loadMgr).setDataType(THREE.HalfFloatType).load('textures/sk
   scene.add(sky); window.SKY_DOME = sky;
   scene.background = null;
   skyMesh.visible = false;
+  // Grafik „Kartoffel“: Foto-Himmel und Spiegelungen gleich wieder weg (einfarbiger Himmel)
+  if (window.KZ_KART) { window.KZ_ENV = scene.environment; scene.environment = null; sky.visible = false; scene.background = scene.fog.color; }
 });
 
 /* ---------- Hilfsfunktionen für Texturen ---------- */

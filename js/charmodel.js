@@ -13,7 +13,8 @@
   const INVIS = new THREE.MeshBasicMaterial({ visible: false });
   let SRC = null, SCALE = 1, OFFY = 0;
   const pending = [];
-  new THREE.GLTFLoader().load('assets/chars/soldier.glb', g => {
+  let kart = false; try { kart = localStorage.getItem('kz_gfx2') === 'kartoffel'; } catch (e) {}
+  if (!kart) new THREE.GLTFLoader().load('assets/chars/soldier.glb', g => {   // „Kartoffel“: Modell gar nicht erst laden
     SRC = g.scene;
     // Grundhaltung aus der Datei (Idle-Pose) einmal anwenden
     if (g.animations[0]) { const mx = new THREE.AnimationMixer(SRC); mx.clipAction(g.animations[0]).play(); mx.update(0); }
@@ -144,7 +145,7 @@
     _upd(dt);
     for (const id in avatars) {
       const a = avatars[id], p = world.players[id]; if (!a.model || !p) continue;
-      const far = a.g.position.distanceTo(me.pos) > LOD_DIST;
+      const far = window.KZ_KART || a.g.position.distanceTo(me.pos) > LOD_DIST;   // „Kartoffel“: immer die einfache Figur
       a.model.visible = !far; showOld(a, far);
       if (!far && a.g.visible && !window.CHAR_NOPOSE) pose(a);
     }

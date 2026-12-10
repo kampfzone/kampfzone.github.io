@@ -1,6 +1,6 @@
 // Überfälle: in den Laden gehen, Verkäufer ausschalten, Kasse aufbrechen (H), Tresor aufbohren (H) – dann kommt die Polizei
 (function () {
-  const COOLDOWN = 300000, CHASE_TIME = 90000;
+  const COOLDOWN = 300000;
   let rob = null, chase = null;
   const spots = () => window.ROB_SPOTS || [];
   const dist = (a, b) => Math.hypot(me.pos.x - a, me.pos.z - b);
@@ -66,7 +66,7 @@
       if (clerkAlive(s)) return showMsg('👤 Der Verkäufer passt auf – schalte ihn erst aus!');
       if (atSafe) {
         if (s.safeDone) return showMsg('Der Tresor ist leer');
-        rob = { s, safe: true, end: Date.now() + 12000, dur: 12000 }; startChase(2, 4); return;
+        rob = { s, safe: true, end: Date.now() + 12000, dur: 12000 }; startChase(4); return;
       }
       if (s.regDone) return showMsg('Die Kasse ist leer');
       rob = { s, safe: false, end: Date.now() + 5000, dur: 5000 }; return;
@@ -75,18 +75,20 @@
   };
   function bar(f) { const n = Math.round(f * 10); return '▰'.repeat(n) + '▱'.repeat(10 - n); }
 
-  // ---- Polizei mit Streifenwagen ----
-  let copPaint = null;
-  function makePoliceCar(x, z) {
-    if (!copPaint) copPaint = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.4 });
+  // ---- Polizei mit Streifenwagen: fahren auf den Straßen hinterher, rammen, steigen aus ----
+  let copPaint = null, lbOn = null, lbOff = null;
+  function makePoliceCar(x, z, yaw) {
+    if (!copPaint) {
+      copPaint = new THREE.MeshStandardMaterial({ color: 0xf2f4f7, roughness: 0.35, metalness: 0.4 });
+      lbOn = new THREE.MeshBasicMaterial({ color: 0x3a6bff }); lbOff = new THREE.MeshBasicMaterial({ color: 0x0a1440 });
+    }
     const v = makeCar(copPaint);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.18, 1.86), new THREE.MeshStandardMaterial({ color: 0x1f5fd1 }));
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.18, 1.86), new THREE.MeshStandardMaterial({ color: 0x1f8a4c }));
     stripe.position.set(0, 0.62, 0); v.root.add(stripe);
-    const lb = new THREE.MeshBasicMaterial({ color: 0x2255ff }), lr = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), lb), l2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.14, 0.4), lr);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.4), lbOn), l2 = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.16, 0.4), lbOff);
     l1.position.set(-0.2, 1.42, 0.25); l2.position.set(-0.2, 1.42, -0.25); v.root.add(l1, l2);
-    v.root.position.set(x, groundH(x, z), z);
-    return { v, x, z, l1, l2, lb, lr, out: false };
+    v.root.position.set(x, groundH(x, z), z); v.root.rotation.y = yaw;
+    return { v, x, z, yaw, sp: 0, l1, l2, out: false, crew: [], ramT: 0, ph: Math.random() };
   }
   function spawnCop(x, z) {
     const id = 'cop' + (botN++), y = groundH(x, z);
@@ -97,47 +99,134 @@
       wp: null, target: null, think: 0, nextShot: 0, strafe: 1, strafeT: 0, stuckT: 0, lastPos: new THREE.Vector3(x, y, z), crouchT: 0 });
     chase.cops.push(id);
     $('botCount').textContent = H.bots.length;
+    return id;
   }
   window.robChase = () => chase;
-  function startChase(nCars, stars) {
+  // Sterne: 1 Stern = 1 Streifenwagen (max. 5). Mehr Sterne durch Tresor, erschossene Polizisten.
+  const LOST_TIME = 10000, SIGHT = 85;
+  function startChase(stars) {
     if (!host()) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
-    if (chase) { chase.end = Date.now() + CHASE_TIME; if (stars > chase.stars) { chase.stars = stars; addCars(nCars); } return; }
-    chase = { end: Date.now() + CHASE_TIME, cops: [], cars: [], stars };
-    addCars(nCars);
-    showMsg('🚨 Alarm! Die Polizei ist unterwegs!');
+    if (!chase) { chase = { cops: [], cars: [], stars: 0, lost: 0, dead: new Set() }; showMsg('🚨 Alarm! Die Polizei ist unterwegs!'); }
+    chase.lost = 0;
+    setStars(Math.max(chase.stars, stars));
   }
-  function addCars(n) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, d = 45 + Math.random() * 15;
-      chase.cars.push(makePoliceCar(me.pos.x + Math.cos(a) * d, me.pos.z + Math.sin(a) * d));
+  window.robWanted = startChase;   // zum Testen: robWanted(3)
+  function setStars(n) {
+    chase.stars = Math.min(5, n);
+    while (chase.cars.length < chase.stars) addCar();
+  }
+  // Startpunkt auf einer Straße, 60–100 m weg (sonst irgendwo im Kreis)
+  function addCar() {
+    const P = playerPos(), streets = window.MAP_STREETS || [];
+    for (let k = 0; k < 40 && streets.length; k++) {
+      const [x0, z0, x1, z1] = streets[Math.floor(Math.random() * streets.length)];
+      const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0), d = Math.hypot(x - P.x, z - P.z);
+      if (d > 60 && d < 100) return chase.cars.push(makePoliceCar(x, z, Math.atan2(-(P.z - z), P.x - x)));
     }
+    const a = Math.random() * Math.PI * 2, x = P.x + Math.cos(a) * 70, z = P.z + Math.sin(a) * 70;
+    chase.cars.push(makePoliceCar(x, z, a + Math.PI));
   }
   function endChase(msg) {
     for (const id of chase.cops) removeBot(id);
     for (const c of chase.cars) scene.remove(c.v.root);
-    chase = null; showMsg(msg);
+    chase = null; siren(0); showMsg(msg);
+  }
+  const riding = () => typeof ride !== 'undefined' && ride.v >= 0;
+  function playerPos() { return riding() ? ride.pos : me.pos; }
+  function playerSpeed() {
+    if (!riding()) return Math.hypot(me.vel.x, me.vel.z);
+    return ride.kind === 'car' ? Math.hypot(ride.vel.x, ride.vel.z) : Math.abs(ride.speed);
+  }
+  // Straßen-Navigation: auf einer Straße fährt der Wagen an ihr entlang, an Kreuzungen biegt er ab
+  function streetsAt(x, z) { return (window.MAP_STREETS || []).filter(([x0, z0, x1, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1); }
+  function steerTarget(c, P, d) {
+    if (d < 30) return [P.x, P.z];   // nah dran: direkt drauf
+    const on = streetsAt(c.x, c.z);
+    if (!on.length) {   // abseits: zur nächsten Straße oder direkt
+      let best = null, bd = 1e9;
+      for (const [x0, z0, x1, z1] of window.MAP_STREETS || []) {
+        const qx = Math.max(x0, Math.min(x1, c.x)), qz = Math.max(z0, Math.min(z1, c.z)), q = Math.hypot(qx - c.x, qz - c.z);
+        if (q < bd) { bd = q; best = [qx, qz]; }
+      }
+      return best && bd < 25 && bd < d * 0.5 ? best : [P.x, P.z];
+    }
+    // Ziel liegt auf derselben Straße? → hinfahren. Sonst die Achse nehmen, die mehr Strecke gutmacht
+    for (const [x0, z0, x1, z1] of on) if (P.x > x0 - 2 && P.x < x1 + 2 && P.z > z0 - 2 && P.z < z1 + 2) return [P.x, P.z];
+    const dx = P.x - c.x, dz = P.z - c.z;
+    let tx = c.x, tz = c.z, bestGain = -1;
+    for (const [x0, z0, x1, z1] of on) {
+      const alongX = x1 - x0 > z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+      const gain = alongX ? Math.abs(dx) : Math.abs(dz);
+      if (gain > bestGain) {
+        bestGain = gain;
+        if (alongX) { tx = c.x + Math.sign(dx) * 25; tz = mz + (Math.sign(dz) || 1) * Math.min(2.5, (z1 - z0) / 4); tx = Math.max(x0, Math.min(x1, tx)); }
+        else { tz = c.z + Math.sign(dz) * 25; tx = mx + (Math.sign(dx) || 1) * Math.min(2.5, (x1 - x0) / 4); tz = Math.max(z0, Math.min(z1, tz)); }
+      }
+    }
+    return [tx, tz];
+  }
+  // Sirene (Tatütata) – lauter, je näher der nächste Streifenwagen
+  let sirO = null, sirG = null;
+  function siren(vol) {
+    if (typeof actx === 'undefined' || !actx || !master) return;
+    if (!sirO && vol > 0) {
+      sirO = actx.createOscillator(); sirO.type = 'square'; sirG = actx.createGain(); sirG.gain.value = 0;
+      const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+      sirO.connect(f); f.connect(sirG); sirG.connect(master); sirO.start();
+    }
+    if (!sirO) return;
+    sirG.gain.setTargetAtTime(vol * 0.09, actx.currentTime, 0.1);
+    sirO.frequency.setValueAtTime(Math.floor(performance.now() / 650) % 2 ? 466 : 622, actx.currentTime);
+    if (vol <= 0) { const o = sirO; sirO = null; setTimeout(() => { try { o.stop(); } catch (e) {} }, 400); }
   }
   let lastT = performance.now();
   function driveCars() {
-    const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-    const blink = Math.floor(now / 250) % 2;
+    const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+    if (!chase) return;
+    const P = playerPos(), pSp = playerSpeed(), maxSp = 20 + chase.stars * 2.5;   // 25–32 m/s (90–115 km/h)
+    let nearest = 1e9;
     for (const c of chase.cars) {
-      c.l1.material = blink ? c.lb : c.lr; c.l2.material = blink ? c.lr : c.lb;
-      if (c.out) continue;
-      const dx = me.pos.x - c.x, dz = me.pos.z - c.z, d = Math.hypot(dx, dz);
-      if (d < 16) {   // anhalten, 2 Polizisten steigen aus
-        c.out = true;
-        const sx = -dz / d * 2.2, sz = dx / d * 2.2;
-        spawnCop(c.x + sx, c.z + sz); spawnCop(c.x - sx, c.z - sz);
+      const bl = Math.floor(now / 140 + c.ph * 4) % 2;
+      c.l1.material = bl ? lbOn : lbOff; c.l2.material = bl ? lbOff : lbOn;
+      const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz);
+      nearest = Math.min(nearest, d);
+      if (c.out) {   // Polizisten stehen draußen – fährt der Spieler weg, steigen sie wieder ein
+        if (pSp > 7 && d > 28) {
+          for (const id of c.crew) if (H.players[id] && H.players[id].alive) removeBot(id);
+          chase.cops = chase.cops.filter(id => H.players[id]); c.crew = []; c.out = false; c.sp = 0;
+        }
         continue;
       }
-      const sp = Math.min(13, d) * dt;
-      c.x += dx / d * sp; c.z += dz / d * sp;
+      if (d < 16 && pSp < 3) {   // Spieler steht: anhalten, 2 Polizisten steigen aus
+        c.out = true; c.sp = 0;
+        const sx = -Math.sin(c.yaw) * 2.3, sz = -Math.cos(c.yaw) * 2.3;
+        c.crew = [spawnCop(c.x + sx, c.z + sz), spawnCop(c.x - sx, c.z - sz)];
+        continue;
+      }
+      const [tx, tz] = steerTarget(c, P, d);
+      const want = Math.atan2(-(tz - c.z), tx - c.x);
+      let dy = want - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      c.yaw += Math.max(-1, Math.min(1, dy * 3)) * 2.2 * dt;
+      const turnSlow = Math.abs(dy) > 1.2 ? 0.45 : 1;
+      const target = Math.min(maxSp * turnSlow, d < 12 ? Math.max(pSp + 6, 8) : maxSp);
+      c.sp += Math.max(-14, Math.min(9, target - c.sp)) * dt * 1.4;
+      c.x += Math.cos(c.yaw) * c.sp * dt; c.z += -Math.sin(c.yaw) * c.sp * dt;
+      // Rammen: Stoß + Schaden (Auto: schiebt es weg; zu Fuß: überfahren)
+      if (d < 3.4 && now - c.ramT > 900 && c.sp > 5) {
+        c.ramT = now;
+        const nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(4 + c.sp * (riding() ? 0.4 : 2));
+        if (riding()) { ride.vel.x += nx * c.sp * 0.5; ride.vel.z += nz * c.sp * 0.5; ride.speed *= 0.7; }
+        applyDamage(myId, hit, chase.cops[0] || 'police', typeof CAR_W !== 'undefined' ? CAR_W : 0, false);
+        me.shake = Math.max(me.shake || 0, 0.5); sndThud(1); c.sp *= 0.5;
+        showMsg('💥 Die Polizei rammt dich!');
+      }
       c.v.root.position.set(c.x, groundH(c.x, c.z), c.z);
-      c.v.root.rotation.y = Math.atan2(-dz, dx);
-      for (const s of c.v.spinners || []) s.rotation.z -= sp * 2;
+      c.v.root.rotation.y = c.yaw;
+      for (const s of c.v.spinners || []) s.rotation.z -= c.sp * dt * 2.5;
     }
+    siren(nearest < 150 ? Math.max(0.1, 1 - nearest / 150) : 0);
   }
+  (function loop() { requestAnimationFrame(loop); if (chase) driveCars(); else lastT = performance.now(); })();
 
   let tick = 0;
   setInterval(() => {
@@ -156,7 +245,7 @@
     // Verkäufer erschossen → Alarm
     for (const s of spots()) if (s.clerkId && H.players[s.clerkId] && !H.players[s.clerkId].alive) {
       removeBot(s.clerkId); s.clerkId = null; s.robbedAt = s.robbedAt || now;
-      showMsg('💀 Verkäufer ausgeschaltet – schnell zur Kasse (H)!'); startChase(1, 2);
+      showMsg('💀 Verkäufer ausgeschaltet – schnell zur Kasse (H)!'); startChase(2);
     }
     if (rob) {
       const s = rob.s, t = rob.safe ? s.safe : s.reg;
@@ -169,21 +258,31 @@
         else { s.regDone = true; if (s.drawer) s.drawer.position.x = -0.3; }
         shopState.coins += gain; saveShop(); updateCoins(true);
         showMsg((safe ? '🔓 Tresor geknackt! +' : '💵 Kasse aufgebrochen! +') + gain + ' Münzen' + (safe ? '' : ' – hinten steht noch ein Tresor (H)'));
-        startChase(1, 2);
+        startChase(2);
       } else {
         const f = 1 - (rob.end - now) / rob.dur;
         showMsg((rob.safe ? '🔩 Tresor wird aufgebohrt ' : '🔨 Kasse wird aufgebrochen ') + bar(f) + ' – bleib hier!');
       }
     }
     if (chase) {
-      driveCars();
-      const left = Math.ceil((chase.end - now) / 1000);
+      // Streife komplett ausgeschaltet → Wagen bleibt weg, dafür ein Stern mehr (und Verstärkung)
+      for (const c of chase.cars.slice()) if (c.out && c.crew.length && c.crew.every(id => !H.players[id] || !H.players[id].alive)) {
+        for (const id of c.crew) if (H.players[id]) removeBot(id);
+        chase.cops = chase.cops.filter(id => H.players[id]);
+        scene.remove(c.v.root); chase.cars.splice(chase.cars.indexOf(c), 1);
+        if (chase.stars < 5) showMsg('⭐ Polizei ausgeschaltet – Fahndung verschärft!');
+        setStars(chase.stars + 1);
+      }
+      const P = playerPos();
+      const near = Math.min(1e9, ...chase.cars.map(c => Math.hypot(c.x - P.x, c.z - P.z)),
+        ...chase.cops.filter(id => H.players[id] && H.players[id].alive).map(id => Math.hypot(H.players[id].x - P.x, H.players[id].z - P.z)));
+      chase.lost = near > SIGHT ? chase.lost + 50 : 0;
       if (!alive()) endChase('🚔 Erwischt! Die Polizei hat dich gestellt.');
-      else if (now >= chase.end) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
-      else if (chase.cops.length && chase.cars.every(c => c.out) && chase.cops.every(id => !H.players[id] || !H.players[id].alive)) endChase('🚔 Polizei besiegt – entkommen!');
-      else if (!rob && now % 1000 < 50) {
-        const near = chase.cars.filter(c => !c.out).map(c => dist(c.x, c.z));
-        showMsg('🚨 ' + '⭐'.repeat(Math.min(5, chase.stars)) + ' FAHNDUNG – entkomme der Polizei! ' + left + ' s' + (near.length ? ' · 🚓 Streifenwagen in ' + Math.round(Math.min(...near)) + ' m' : ''));
+      else if (chase.lost >= LOST_TIME) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
+      else if (!rob && tick % 20 === 0) {
+        const st = '⭐'.repeat(chase.stars) + '☆'.repeat(5 - chase.stars);
+        showMsg('🚨 ' + st + (chase.lost ? ' · außer Sicht – noch ' + Math.ceil((LOST_TIME - chase.lost) / 1000) + ' s versteckt bleiben!'
+          : ' FAHNDUNG – hau ab! · 🚓 ' + chase.cars.length + ' Streifenwagen, nächster in ' + Math.round(near) + ' m'));
       }
     }
   }, 50);

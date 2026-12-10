@@ -1001,9 +1001,11 @@ function sprite(tex, color, size, additive, opacity = 1) {
 }
 function puff(pos, color, size, life, vel, opt = {}) {
   const s = sprite(PUFF_TEX, color, size, false, opt.opacity || 0.8); s.position.copy(pos);
+  if (window.KZ_KART) return s;   // „Kartoffel“: keine Rauch-/Staubwolken
   return addFx(s, life, Object.assign({ vel: vel || new THREE.Vector3(rnd(-0.3, 0.3), rnd(0.2, 0.6), rnd(-0.3, 0.3)), grow: opt.grow || 1.2, drag: 1.5, opacity0: opt.opacity || 0.8, fadeIn: opt.fadeIn }, opt));
 }
 function sparks(pos, normal, n = 5) {
+  if (window.KZ_KART) return;   // „Kartoffel“: keine Funken
   for (let i = 0; i < n; i++) {
     const s = sprite(GLOW_TEX, 0xffc070, rnd(0.04, 0.08), true); s.position.copy(pos);
     const v = normal.clone().multiplyScalar(rnd(2, 5)).add(new THREE.Vector3(rnd(-2.5, 2.5), rnd(-1, 3), rnd(-2.5, 2.5)));

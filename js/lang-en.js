@@ -45,7 +45,7 @@ exact: {
 "OPTIONEN": "OPTIONS", "Maus-": "Mouse", "Empfindlichkeit:": "sensitivity:", "Sichtfeld (FOV):": "Field of view (FOV):", "Lautstärke:": "Volume:", "Grafik": "Graphics",
 "Hoch (schärfste Grafik)": "High (sharpest graphics)", "Mittel (empfohlen)": "Medium (recommended)", "Leistung (fast wie Mittel, mehr FPS)": "Performance (almost like medium, more FPS)",
 "Klar & schnell (gute Grafik, ohne Bäume/Gras – viele FPS)": "Clear & fast (good graphics, no trees/grass – high FPS)", "Niedrig (keine Schatten, am flüssigsten)": "Low (no shadows, smoothest)",
-"Sehr niedrig (für schwache PCs)": "Very low (for weak PCs)", "⛶ Vollbild-Modus: AUS": "⛶ Fullscreen: OFF", "📊 FPS-Anzeige: AN": "📊 FPS counter: ON", "📊 FPS-Anzeige: AUS": "📊 FPS counter: OFF",
+"Sehr niedrig (für schwache PCs)": "Very low (for weak PCs)", "Kartoffel 🥔 (ganz einfach, für sehr schwache PCs)": "Potato 🥔 (super simple, for very weak PCs)", "⛶ Vollbild-Modus: AUS": "⛶ Fullscreen: OFF", "📊 FPS-Anzeige: AN": "📊 FPS counter: ON", "📊 FPS-Anzeige: AUS": "📊 FPS counter: OFF",
 "⌨️ Tastatur & Maus anpassen": "⌨️ Customize keyboard & mouse", "🎮 Controller anpassen": "🎮 Customize controller", "Fertig": "Done",
 "🎮 CONTROLLER": "🎮 CONTROLLER", "Kein Controller erkannt – drücke einen Knopf am Controller.": "No controller detected – press a button on the controller.", "⏭ Überspringen": "⏭ Skip",
 "▶ Alles der Reihe nach einrichten (Sticks + Tasten)": "▶ Set up everything step by step (sticks + buttons)", "▶ Alles der Reihe nach einrichten (Sticks/Lenkrad/Pedale + Tasten)": "▶ Set up everything step by step (sticks/wheel/pedals + buttons)",

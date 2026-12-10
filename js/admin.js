@@ -64,6 +64,8 @@
         list.appendChild(r);
       }
     }
+    // Spieler-Verlauf: Name · Spielzeit insgesamt · zuletzt gesehen
+    if (window.adminSeenHTML) { const s = document.createElement('div'); s.innerHTML = adminSeenHTML(); list.appendChild(s); }
   }
   function bans() { try { return JSON.parse(localStorage.getItem('kz_bans') || '[]'); } catch (e) { return []; } }
   function saveBans(L) { try { localStorage.setItem('kz_bans', JSON.stringify(L.slice(0, 50))); } catch (e) {} }
@@ -99,6 +101,28 @@
       setTimeout(() => { const c = H.conns[m.target]; if (c) try { c.close(); } catch (e) {} hostDrop(m.target); }, 400);
       broadcast({ t: 'feed', msg: `⛔ ${p.name} wurde gebannt` });
     }
+  };
+  // ---- Spieler-Verlauf (nur im Browser des Admins): wer war mit dir im Raum, wie lange insgesamt, wann zuletzt ----
+  // Gespeichert wird nur der Spielername, die Spielzeit und „zuletzt gesehen“ – und nur hier lokal (localStorage kz_seen).
+  let seen = {}; try { seen = JSON.parse(localStorage.getItem('kz_seen') || '{}') || {}; } catch (e) {}
+  const STEP = 10;
+  setInterval(() => {
+    if (!isAdmin() || typeof world === 'undefined' || typeof running === 'undefined' || !running) return;
+    const P = world.players || {}, now = Date.now();
+    for (const id in P) {
+      const p = P[id]; if (!p || /^bot/i.test(id) || /^\[BOT\]/.test(p.name || '')) continue;
+      const n = (p.name || id).slice(0, 24), e = seen[n] || (seen[n] = { t: 0, last: 0, first: now });
+      e.t += STEP; e.last = now;
+    }
+    try { localStorage.setItem('kz_seen', JSON.stringify(seen)); } catch (e) {}
+  }, STEP * 1000);
+  const dur = s => s < 3600 ? Math.max(1, Math.round(s / 60)) + ' Min' : (s / 3600).toFixed(1).replace('.', ',') + ' Std';
+  const ago = ts => { const m = Math.round((Date.now() - ts) / 60000); return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Min` : m < 1440 ? `vor ${Math.round(m / 60)} Std` : new Date(ts).toLocaleDateString('de-DE') + ' ' + new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); };
+  window.adminSeenHTML = () => {
+    const rows = Object.entries(seen).sort((a, b) => b[1].last - a[1].last).slice(0, 60);
+    if (!rows.length) return '';
+    return '<div style="margin-top:10px;color:#e8b623;font-weight:bold">📊 Spieler-Verlauf</div><div style="color:#aaa;font-size:11px;margin-bottom:3px">nur Spieler, die mit dir im Raum waren</div>'
+      + rows.map(([n, e]) => `<div style="display:flex;justify-content:space-between;gap:6px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.06)"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n.replace(/[<>&]/g, '')}</span><span style="color:#9cf;white-space:nowrap">${dur(e.t)} · ${ago(e.last)}</span></div>`).join('');
   };
   // ---- Verschiedene Spieler insgesamt: jeder Browser zählt nur einmal (Zähler ohne persönliche Daten) ----
   const CNT = 'https://abacus.jasoncameron.dev/', CNT_KEY = 'kz-spiel-q7x4/spieler';

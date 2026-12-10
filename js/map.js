@@ -4236,7 +4236,7 @@ function potatoTick(dt) {
   swapMats(true);
 }
 const gfxLow = () => gfx === 'low' || gfx === 'potato';
-const gfxClean = () => gfx === 'clean';
+const gfxClean = () => gfx === 'clean' || !!window.KZ_KART;
 /* „Klar & schnell“: Laub, Nadeln, Gras, Büsche und Schilf ausblenden (Stämme, Steine und Hecken bleiben – die sind fest)
    und Relief-Texturen (Normal-/Rauheits-/AO-Karten) abschalten. Beim Wechsel zurück kommt alles wieder. */
 let FOLIAGE = null;
@@ -4281,11 +4281,12 @@ function setRelief(off) {
 }
 // Grafikstufen: Hoch / Mittel / Leistung / Klar & schnell / Niedrig / Sehr niedrig
 function applyGfx(v) {
-  const wasPotato = gfx === 'potato' && LAMB.size, wasClean = gfx === 'clean';
+  const wasPotato = gfx === 'potato' && LAMB.size, wasClean = gfx === 'clean' || !!window.KZ_WASKART;
+  const K = v === 'kartoffel'; window.KZ_KART = K; window.KZ_WASKART = K; if (K) v = 'potato';   // „Kartoffel“ = Sehr niedrig, nur noch viel einfacher
   gfx = v;
-  const dpr = devicePixelRatio || 1, C = v === 'clean', thr = v === 'perf' || C;
+  const dpr = devicePixelRatio || 1, C = v === 'clean' || K, thr = v === 'perf' || C;
   // „Klar & schnell“: 80 % Auflösung (die Kantenglättung im Kino-Look hält das Bild trotzdem sauber)
-  renderer.setPixelRatio(v === 'high' ? Math.min(dpr, 1.5) : v === 'medium' ? 1 : C ? 0.8 : v === 'perf' ? 0.9 : v === 'low' ? 0.7 : 0.5);
+  renderer.setPixelRatio(K ? 0.35 : v === 'high' ? Math.min(dpr, 1.5) : v === 'medium' ? 1 : C ? 0.8 : v === 'perf' ? 0.9 : v === 'low' ? 0.7 : 0.5);
   // „Leistung“/„Klar & schnell“: Schattenbild nicht in jedem Bild neu zeichnen (ui.js stößt es ~10× pro Sekunde an)
   renderer.shadowMap.autoUpdate = !thr; renderer.shadowMap.needsUpdate = true;
   // einfachere Schattenkanten (PCF statt weich gefiltert) – braucht neu übersetzte Shader
@@ -4296,9 +4297,12 @@ function applyGfx(v) {
   if (window.grassI) window.grassI.visible = !gfxLow() && !C;
   const P = v === 'potato';
   // „Klar & schnell“: etwas kürzere Sicht (Dunst früher) → viel weniger Häuser/Fahrzeuge zu zeichnen, Aufploppen liegt im Dunst
-  scene.fog.near = P ? FOG0.near * 0.45 : C ? FOG0.near * 0.8 : FOG0.near; scene.fog.far = P ? FOG0.far * 0.55 : C ? FOG0.far * 0.8 : FOG0.far;
+  scene.fog.near = K ? FOG0.near * 0.25 : P ? FOG0.near * 0.45 : C ? FOG0.near * 0.8 : FOG0.near; scene.fog.far = K ? FOG0.far * 0.35 : P ? FOG0.far * 0.55 : C ? FOG0.far * 0.8 : FOG0.far;
   camera.far = P ? scene.fog.far + 10 : C ? FOG0.cam * 0.8 : FOG0.cam; camera.updateProjectionMatrix();
-  CULL_DIST = P ? 150 : v === 'low' ? 200 : C ? 165 : thr ? 215 : FOG0.cull;
+  CULL_DIST = K ? Math.min(110, scene.fog.far + 10) : P ? 150 : v === 'low' ? 200 : C ? 165 : thr ? 215 : FOG0.cull;
+  // „Kartoffel“: kein Foto-Himmel und keine Umgebungsspiegelung – einfarbiger Himmel in Dunstfarbe
+  if (K) { if (scene.environment) { window.KZ_ENV = scene.environment; scene.environment = null; } scene.background = scene.fog.color; if (window.SKY_DOME) SKY_DOME.visible = false; skyMesh.visible = false; }
+  else if (wasClean && window.KZ_ENV !== undefined) { scene.environment = window.KZ_ENV; if (window.SKY_DOME) { SKY_DOME.visible = true; scene.background = null; } else skyMesh.visible = true; }
   if (P) swapMats(true); else if (wasPotato) swapMats(false);
   if (C || wasClean) { for (const o of foliageList()) o.visible = !C; setRelief(C); setTreeBoxes(!C); }   // „Klar & schnell“ an/aus
   const size = v === 'high' ? 2048 : 1024;
@@ -4306,8 +4310,8 @@ function applyGfx(v) {
     sun.shadow.mapSize.set(size, size);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
-  $('gfxIn').value = v;
-  try { localStorage.setItem('kz_gfx2', v); } catch (e) {}
+  $('gfxIn').value = K ? 'kartoffel' : v;
+  try { localStorage.setItem('kz_gfx2', K ? 'kartoffel' : v); } catch (e) {}
 }
 let gfx = TOUCH ? 'low' : 'medium';   // Handys starten mit niedriger Grafik
 try { gfx = localStorage.getItem('kz_gfx2') || gfx; } catch (e) {}
