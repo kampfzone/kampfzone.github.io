@@ -53,11 +53,10 @@ function buildVeitsbronnMap() {
   /* --- Materialien für die Blender-Kacheln --- */
   const detail = tintedTex('grass', 0xffffff);
   const groundMat = map => {
-    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.96, color: new THREE.Color(0.62, 0.62, 0.62) });
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 0.96, color: new THREE.Color(0.6, 0.6, 0.6) });
     m.onBeforeCompile = sh => { sh.uniforms.detailMap = { value: detail };
       sh.fragmentShader = 'uniform sampler2D detailMap;\n' + sh.fragmentShader.replace('#include <map_fragment>',
-        `vec4 texelColor = mapTexelToLinear(texture2D(map, vUv)); texelColor.rgb = pow(texelColor.rgb, vec3(1.25)) * 1.3;
-         float lum = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114)); texelColor.rgb = max(vec3(0.0), mix(vec3(lum), texelColor.rgb, 1.15));
+        `vec4 texelColor = mapTexelToLinear(texture2D(map, vUv));
          vec3 dd = texture2D(detailMap, vUv * 260.0).rgb; texelColor.rgb *= mix(1.0, clamp(dot(dd, vec3(0.333)) * 3.0, 0.4, 1.7), 0.55); diffuseColor *= texelColor;`); };
     return m; };
   const FACADE = canvasTex((g, s) => {   // Putz mit einem Fenster pro Feld (3 m breit, 2,8 m hoch)
@@ -73,11 +72,23 @@ function buildVeitsbronnMap() {
   const WALL = pbr('concrete', 3, { map: FACADE, mat: { side: THREE.DoubleSide, vertexColors: true, roughness: 0.92 } });
   WALL.map = FACADE;
   const WALL_PLAIN = new THREE.MeshStandardMaterial({ map: tintedTex('concrete', 0xffffff), vertexColors: true, side: THREE.DoubleSide, roughness: 0.92 });
+  const HOUSE_COLS = ['#e6d6aa', '#d8ae66', '#d69c7a', '#b9b6ae', '#c7a376', '#ecdfa0', '#b5c19a', '#c48664', '#e4e0d6', '#b3bec6', '#dcc49a', '#cf9f5a', '#d9b9a0', '#a9a49a']
+    .map(h => new THREE.Color(h).lerp(new THREE.Color('#d6d2ca'), 0.3).convertSRGBToLinear());
   const fixMats = (root, near) => {
     root.traverse(o => {
       if (!o.isMesh) return;
       const nm = (o.material.name || '').replace(/\.\d+$/, '');
       if (o.material.map) o.material.map.anisotropy = renderer.capabilities.getMaxAnisotropy();   // Luftbild flach von der Seite: scharf bleiben
+      const ca = o.geometry.attributes.color;
+      if (ca && !o.geometry.userData.satur) {   // Putzfarben kräftiger (sonst wirkt alles weiß)
+        o.geometry.userData.satur = 1; const a = ca.array, mx = ca.normalized ? (a instanceof Uint16Array ? 65535 : 255) : 1;
+        for (let k = 0; k < a.length; k += ca.itemSize) {   // jede Hausfarbe (pro Haus gleich) → echte Fassadenfarbe
+          const key = Math.round(a[k] / mx * 997 + a[k + 1] / mx * 7919 + a[k + 2] / mx * 104729);
+          const c = HOUSE_COLS[key % HOUSE_COLS.length];
+          a[k] = c.r * mx; a[k + 1] = c.g * mx; a[k + 2] = c.b * mx;
+        }
+        ca.needsUpdate = true;
+      }
       if (nm === 'Boden') { o.material = groundMat(o.material.map); o.receiveShadow = true; o.castShadow = false; }
       else if (nm === 'Dach') { const m = o.material.map; o.material = new THREE.MeshStandardMaterial({ map: m, roughness: 0.82, side: THREE.DoubleSide, color: new THREE.Color(0.58, 0.56, 0.56) }); o.castShadow = near; o.receiveShadow = true; }
       else if (nm === 'Wand') { o.material = WALL; o.castShadow = near; o.receiveShadow = true; }
@@ -123,7 +134,7 @@ function buildVeitsbronnMap() {
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261210-193533`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261210-195300`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');
