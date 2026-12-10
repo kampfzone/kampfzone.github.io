@@ -103,7 +103,7 @@
   }
   window.robChase = () => chase;
   // Sterne: 1 Stern = 1 Streifenwagen (max. 5). Mehr Sterne durch Tresor, erschossene Polizisten.
-  const LOST_TIME = 10000, SIGHT = 85;
+  const LOST_TIME = 120000, SIGHT = 85;   // die Polizei sucht 2 Minuten, bevor sie aufgibt
   function startChase(stars) {
     if (!host()) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
     if (!chase) { chase = { cops: [], cars: [], stars: 0, lost: 0, dead: new Set() }; showMsg('🚨 Alarm! Die Polizei ist unterwegs!'); }
