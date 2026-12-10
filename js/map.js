@@ -4007,7 +4007,8 @@ if (MAP_ID === 'hafen') {
   window.FIRE_POS = [9999, 9999]; window.SHIP_SMOKE = [9999, 16, 9999];
   buildWeltMap();
   if (window.buildBunkers) buildBunkers();   // Atombunker unter dem Militärflugplatz (bunker.js)
-} else if (KREP_MAP) buildKreppendorfMap();
+} else if (MAP_ID === 'veitsbronn') buildVeitsbronnMap();
+ else if (KREP_MAP) buildKreppendorfMap();
  else buildTokyoMap();
 
 /* ======================= Hügelige Welt: sanftes Gelände unter der GANZEN Karte „Welt“ (auch Stadt, Dorf, Straßen) =======================
@@ -4261,8 +4262,8 @@ function foliageList() {
 let TREE_ON = true;
 function setTreeBoxes(on) {
   if (on === TREE_ON) return; TREE_ON = on;
-  if (on) boxes.push(...TREE_BOXES);
-  else { const s = new Set(TREE_BOXES), keep = boxes.filter(b => !s.has(b)); boxes.length = 0; boxes.push(...keep); }
+  if (on) for (const b of TREE_BOXES) boxes.push(b);
+  else { const s = new Set(TREE_BOXES), keep = boxes.filter(b => !s.has(b)); boxes.length = 0; for (const b of keep) boxes.push(b); }   // ohne „...“: sehr viele Kisten (Veitsbronn) sprengen sonst den Stack
   if (window.GRID_READY) gridIndex();
 }
 let RELIEF = null;

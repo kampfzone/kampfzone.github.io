@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261210-191556 durch eine Versionsnummer ersetzt */
-const BUILD = '20261210-191556';
+/* Update-Prüfung: beim Veröffentlichen wird 20261210-193533 durch eine Versionsnummer ersetzt */
+const BUILD = '20261210-193533';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };
@@ -55,9 +55,9 @@ document.getElementById('btnUpdate').onclick = () => freshReload(UPD.newer);
 const MAP_ID = (() => {
   let m = 'tokio';
   try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}
-  return m === 'hafen' || m === 'welt' || m === 'kreppendorf' || m === 'sonnenhof' ? m : 'tokio';
+  return m === 'hafen' || m === 'welt' || m === 'kreppendorf' || m === 'sonnenhof' || (m === 'veitsbronn' && window.VEITS) ? m : 'tokio';
 })();
-const KREP_MAP = MAP_ID === 'kreppendorf' || MAP_ID === 'sonnenhof';   // echte Orte aus Bayern-Daten (gleicher Kartenbauer)
+const KREP_MAP = MAP_ID === 'kreppendorf' || MAP_ID === 'sonnenhof' || MAP_ID === 'veitsbronn';   // echte Orte aus Bayern-Daten (gleicher Kartenbauer)
 // Karte wechseln (im Menü) bzw. auf die Karte des Hosts umschalten: Seite mit ?map=… neu laden
 function switchMap(id, joinCode) {
   try { localStorage.setItem('kz_map', id); if (joinCode) sessionStorage.setItem('kz_autojoin', joinCode); } catch (e) {}
