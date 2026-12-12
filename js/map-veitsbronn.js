@@ -7,35 +7,53 @@
 (function () {
   const D = window.VEITS; if (!D) return;
   const b64 = (s, T) => { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return new T(u.buffer); };
-  const G = D.hg, HG = b64(G.b, Uint16Array), n = G.n, R = D.R;
-  window.KREPP = { R, ways: [], houses: [] };
+  // Karte = Rechteck box [x0, z0, x1, z1] aus 400-m-Kacheln, davon nur die „aktiven“ (Veitsbronn + Zenntal bis Langenzenn)
+  const [BX0, BZ0, BX1, BZ1] = D.box, T = D.T, NTX = D.ntx, NTZ = D.ntz;
+  const G = D.hg, HG = b64(G.b, Uint16Array), n = G.n, TI = G.ti, C = G.c, HC = b64(C.b, Uint16Array);
+  window.KREPP = { R: D.R, box: D.box, ways: [], houses: [] };
+  const tileIdx = (x, z) => { const i = Math.floor((x - BX0) / T), j = Math.floor((z - BZ0) / T); return i < 0 || j < 0 || i >= NTX || j >= NTZ ? -1 : TI[j * NTX + i]; };
+  window.veitsActive = (x, z) => tileIdx(x, z) >= 0;
   window.krepH = (x, z) => {
-    const fx = Math.min(n - 1.001, Math.max(0, (x - G.o) / G.s)), fz = Math.min(n - 1.001, Math.max(0, (z - G.o) / G.s)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j;
-    return ((HG[j * n + i] * (1 - u) + HG[j * n + i + 1] * u) * (1 - v) + (HG[(j + 1) * n + i] * (1 - u) + HG[(j + 1) * n + i + 1] * u) * v) / 20;
+    const k = tileIdx(x, z);
+    if (k < 0) {   // außerhalb: grobes 16-m-Raster
+      const fx = Math.min(C.nx - 1.001, Math.max(0, (x - BX0) / C.s)), fz = Math.min(C.nz - 1.001, Math.max(0, (z - BZ0) / C.s)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, m = C.nx;
+      return ((HC[j * m + i] * (1 - u) + HC[j * m + i + 1] * u) * (1 - v) + (HC[(j + 1) * m + i] * (1 - u) + HC[(j + 1) * m + i + 1] * u) * v) / 20;
+    }
+    const ti = Math.floor((x - BX0) / T), tj = Math.floor((z - BZ0) / T), o = k * n * n;
+    const fx = Math.min(n - 1.001, Math.max(0, (x - BX0 - ti * T) / 2)), fz = Math.min(n - 1.001, Math.max(0, (z - BZ0 - tj * T) / 2)), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j;
+    return ((HG[o + j * n + i] * (1 - u) + HG[o + j * n + i + 1] * u) * (1 - v) + (HG[o + (j + 1) * n + i] * (1 - u) + HG[o + (j + 1) * n + i + 1] * u) * v) / 20;
   };
   const bits = s => { const r = atob(s), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; };
-  const ROAD = bits(D.road), DRIVE = bits(D.drive), GN = D.gn, GS = D.gs;
-  const bit = (A, x, z) => { const c = Math.floor((x + R) / GS), r = Math.floor((z + R) / GS); if (c < 0 || r < 0 || c >= GN || r >= GN) return false; const k = r * GN + c; return (A[k >> 3] >> (7 - (k & 7))) & 1; };
+  const ROAD = bits(D.road), DRIVE = bits(D.drive), GNX = D.gnx, GNZ = D.gnz, GS = D.gs;
+  const bit = (A, x, z) => { const c = Math.floor((x - BX0) / GS), r = Math.floor((z - BZ0) / GS); if (c < 0 || r < 0 || c >= GNX || r >= GNZ) return false; const k = r * GNX + c; return (A[k >> 3] >> (7 - (k & 7))) & 1; };
   window.krepOnRoad = (x, z) => !!bit(ROAD, x, z);
   window.veitsDrive = (x, z) => !!bit(DRIVE, x, z);
   window.VEITS_BOXES = b64(D.bx, Int16Array); window.VEITS_TREES = b64(D.tr, Int16Array);
 })();
 
 function buildVeitsbronnMap() {
-  const D = window.VEITS, R = D.R, T = D.T, NT = D.NT, H = window.krepH;
-  addHillRegion({ x0: -R - 2, x1: R + 2, z0: -R - 2, z1: R + 2, fn: H });
+  const D = window.VEITS, T = D.T, NTX = D.ntx, NTZ = D.ntz, H = window.krepH, [BX0, BZ0, BX1, BZ1] = D.box;
+  const ACT = new Set(D.act);
+  addHillRegion({ x0: BX0 - 2, x1: BX1 + 2, z0: BZ0 - 2, z1: BZ1 + 2, fn: H });
   scene.fog.near = 130; scene.fog.far = 760; camera.far = 800; camera.updateProjectionMatrix();   // Dunst wie auf der Karte Welt, nur weiter (große Karte)
 
   /* --- Kollision: Häuser (Dachhöhe im 1-m-Raster), Baumstämme, Kartenrand --- */
   const B = window.VEITS_BOXES;
   for (let i = 0; i < B.length; i += 6) collider(B[i] + B[i + 2] / 2, B[i + 4] / 10, B[i + 1] + B[i + 3] / 2, B[i + 2], (B[i + 5] - B[i + 4]) / 10, B[i + 3]);
-  for (const s of [-1, 1]) { collider(0, -50, s * (R - 1), 2 * R + 4, 600, 2); collider(s * (R - 1), -50, 0, 2, 600, 2 * R + 4); }
+  // Kartenrand: Wand an jeder Seite einer aktiven Kachel, hinter der keine aktive Kachel liegt
+  for (const key of D.act) {
+    const [i, j] = key.split('_').map(Number), x0 = BX0 + i * T, z0 = BZ0 + j * T;
+    if (!ACT.has(`${i - 1}_${j}`)) collider(x0 + 1, -50, z0 + T / 2, 2, 900, T + 4);
+    if (!ACT.has(`${i + 1}_${j}`)) collider(x0 + T - 1, -50, z0 + T / 2, 2, 900, T + 4);
+    if (!ACT.has(`${i}_${j - 1}`)) collider(x0 + T / 2, -50, z0 + 1, T + 4, 900, 2);
+    if (!ACT.has(`${i}_${j + 1}`)) collider(x0 + T / 2, -50, z0 + T - 1, T + 4, 900, 2);
+  }
 
   /* --- Straßen fürs Radar, Überfälle, Fahrzeug-Untergrund --- */
   const streets = window.MAP_STREETS = [];
   for (const p of D.roads) for (let i = 0; i + 3 < p.length; i += 2) {
     const ax = p[i] / 2, az = p[i + 1] / 2, bx = p[i + 2] / 2, bz = p[i + 3] / 2, L = Math.hypot(bx - ax, bz - az);
-    for (let s = 0; s <= L; s += 5) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; streets.push([x - 3, z - 3, x + 3, z + 3]); }
+    for (let s = 0; s <= L; s += 5) { const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; if (window.veitsActive(x, z)) streets.push([x - 3, z - 3, x + 3, z + 3]); }
   }
 
   /* --- Spawns, Waffen, Fahrzeuge (aus dem Kartenbau), Heli-Landeplätze --- */
@@ -130,7 +148,7 @@ function buildVeitsbronnMap() {
   /* --- Bäume (als Instanzen pro Kachel): Fichte = Stamm + Kegel-Schichten, Laubbaum = Stamm + Blattwolken --- */
   const TRW = window.VEITS_TREES, TREES_BY = new Map();
   for (let i = 0; i < TRW.length; i += 4) {
-    const x = TRW[i] / 4, z = TRW[i + 1] / 4, k = `${Math.min(NT - 1, Math.max(0, Math.floor((x + R) / T)))}_${Math.min(NT - 1, Math.max(0, Math.floor((z + R) / T)))}`;
+    const x = TRW[i] / 4, z = TRW[i + 1] / 4, k = `${Math.min(NTX - 1, Math.max(0, Math.floor((x - BX0) / T)))}_${Math.min(NTZ - 1, Math.max(0, Math.floor((z - BZ0) / T)))}`;
     let a = TREES_BY.get(k); if (!a) TREES_BY.set(k, a = []); a.push([x, z, TRW[i + 2], TRW[i + 3] / 100]);
   }
   const conCrown = THREE.BufferGeometryUtils.mergeBufferGeometries(layerGeos.map(g => g.index ? g.toNonIndexed() : g).map(g => { const c = g.clone(); for (const a of Object.keys(c.attributes)) if (!['position', 'normal', 'uv'].includes(a)) c.deleteAttribute(a); return c; }));
@@ -155,16 +173,17 @@ function buildVeitsbronnMap() {
   /* --- Kachel-Streaming: nah (2 m Gelände, 2048er Luftbild) im Umkreis, fern (8 m, 512er) bis in den Dunst --- */
   const loader = new THREE.GLTFLoader();
   if (THREE.DRACOLoader) { const dr = new THREE.DRACOLoader(); dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/'); loader.setDRACOLoader(dr); }
-  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 820;
+  // fern: nur im Umkreis FAR_IN laden (große Karte, wenig RAM), ab FAR_OUT wieder freigeben
+  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 820, FAR_IN = 1500, FAR_OUT = 2100;
   const tiles = [];
-  for (let i = 0; i < NT; i++) for (let j = 0; j < NT; j++) tiles.push({ key: `${i}_${j}`, x0: -R + i * T, z0: -R + j * T, near: null, far: null, trees: null, busy: false, farBusy: false });
+  for (const key of D.act) { const [i, j] = key.split('_').map(Number); tiles.push({ key, x0: BX0 + i * T, z0: BZ0 + j * T, near: null, far: null, trees: null, busy: false, farBusy: false }); }
   const dist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - T), Math.max(t.z0 - z, 0, z - t.z0 - T));
   const disposeTree = o => o.traverse(c => { if (c.isMesh) { c.geometry.dispose(); const m = c.material; if (SHARED.has(m)) return; if (m.userData.paint) { m.userData.paint.dispose(); m.dispose(); return; } if (m.map) m.map.dispose(); m.dispose(); } });
   let active = 0, loadedFar = 0;
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261210-202423`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261212-190750`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');
@@ -176,7 +195,8 @@ function buildVeitsbronnMap() {
     const order = tiles.map(t => [dist(t, px, pz), t]).sort((a, b) => a[0] - b[0]);
     for (const [d, t] of order) {
       // fern: alle Kacheln (klein), nahe zuerst
-      if (!t.far && !t.farBusy && active < 3) { t.farBusy = true; load(t, true).then(o => { if (o) { t.far = o; scene.add(o); loadedFar++; } t.farBusy = false; }); }
+      if (d < FAR_IN && !t.far && !t.farBusy && active < 3) { t.farBusy = true; load(t, true).then(o => { t.farBusy = false; if (!o) return; const [qx, qz] = pos(); if (dist(t, qx, qz) > FAR_OUT) { disposeTree(o); return; } t.far = o; scene.add(o); }); }
+      if (d > FAR_OUT && t.far) { scene.remove(t.far); disposeTree(t.far); t.far = null; }
       if (d < NEAR_IN && !t.near && !t.busy && active < 3) { t.busy = true; load(t, false).then(o => { t.busy = false; if (!o) return; const [qx, qz] = pos(); if (dist(t, qx, qz) > NEAR_OUT) { disposeTree(o); return; } t.near = o; scene.add(o); }); }
       if (d > NEAR_OUT && t.near) { scene.remove(t.near); disposeTree(t.near); t.near = null; }
       if (d < TREE_IN && !t.trees) { t.trees = treeSets(t.key) || new THREE.Group(); scene.add(t.trees); }
@@ -184,8 +204,9 @@ function buildVeitsbronnMap() {
       if (t.trees) for (const c of t.trees.children) c.castShadow = d < 120;
       if (t.far) t.far.visible = !t.near && d < FAR_D;
     }
-    V.near = tiles.filter(t => t.near).length; V.far = loadedFar;
-    status.textContent = loadedFar < tiles.length ? `Karte lädt … ${Math.round(loadedFar / tiles.length * 100)} %` : '';
+    const want = order.filter(([d]) => d < FAR_IN), got = want.filter(([, t]) => t.far).length;
+    V.near = tiles.filter(t => t.near).length; V.far = loadedFar = tiles.filter(t => t.far).length;
+    status.textContent = got < want.length ? `Karte lädt … ${Math.round(got / want.length * 100)} %` : '';
     status.style.display = status.textContent ? '' : 'none';
   }
   setInterval(tick, 400); tick();
