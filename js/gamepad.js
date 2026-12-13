@@ -115,10 +115,15 @@ window.addEventListener('gamepaddisconnected', () => {
   touchIn.mx = touchIn.my = 0; touchIn.sprint = false; me.trigger = false; me.scoped = false; keys.Space = false; keys.KeyC = false;
   renderPadCfg();
 });
-function rumble(ms, strong, weak) {
+// cont = Dauer-Brummen (Motor/Straße, ffb.js): unterbricht keine laufende einmalige Vibration (Schuss, Treffer, Crash)
+function rumble(ms, strong, weak, cont) {
   const gp = getPad(); if (!gp || !padRecent() || !PCFG.rumble) return;
+  const t = performance.now();
+  if (cont && t < (PAD.rumbleEnd || 0)) return;
+  if (!cont) PAD.rumbleEnd = t + ms;
+  const k = PCFG.rumbleStr === undefined ? 1 : PCFG.rumbleStr, cl = x => Math.max(0, Math.min(1, x * k));
   const v = gp.vibrationActuator;
-  try { if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) {}
+  try { if (v && v.playEffect) v.playEffect('dual-rumble', { duration: ms, strongMagnitude: cl(strong), weakMagnitude: cl(weak) }).catch(() => {}); } catch (e) {}
 }
 const _padTryShoot = tryShoot;
 window.tryShoot = now => { const before = me.lastShot; _padTryShoot(now); if (me.lastShot !== before) rumble(70, 0.15 + WEAPONS[me.weapon].kick * 3, 0.45); };
@@ -178,6 +183,8 @@ function renderPadCfg() {
   $('padInvY').textContent = 'Blick-Y umkehren: ' + (PCFG.invY ? 'AN' : 'AUS');
   $('padAssist').textContent = 'Zielhilfe: ' + (PCFG.assist ? 'AN' : 'AUS');
   $('padRumble').textContent = 'Vibration: ' + (PCFG.rumble ? 'AN' : 'AUS');
+  const rs = PCFG.rumbleStr === undefined ? 1 : PCFG.rumbleStr;
+  $('padRumbleIn').value = rs; $('padRumbleVal').textContent = Math.round(rs * 100) + ' %';
   renderPadHelp();
   if (PAD.focus && !document.body.contains(PAD.focus)) {   // Liste neu gebaut: Fokus wiederherstellen
     const d = PAD.focus.dataset || {};
@@ -280,6 +287,10 @@ function drawPadViz(gp) {
 }
 $('padSensIn').oninput = e => { PCFG.sens = parseFloat(e.target.value); savePad(); $('padSensVal').textContent = PCFG.sens.toFixed(2); };
 $('padDeadIn').oninput = e => { PCFG.dead = parseFloat(e.target.value); savePad(); $('padDeadVal').textContent = Math.round(PCFG.dead * 100) + ' %'; };
+$('padRumbleIn').oninput = e => {
+  PCFG.rumbleStr = parseFloat(e.target.value); savePad(); $('padRumbleVal').textContent = Math.round(PCFG.rumbleStr * 100) + ' %';
+  clearTimeout(PAD.rsT); PAD.rsT = setTimeout(() => { PAD.lastUse = performance.now(); rumble(250, 0.7, 0.7); }, 150);   // kurz zum Fühlen
+};
 for (const [id, key] of [['padInvY', 'invY'], ['padAssist', 'assist'], ['padRumble', 'rumble']])
   $(id).onclick = () => { PCFG[key] = !PCFG[key]; savePad(); renderPadCfg(); if (key === 'rumble' && PCFG.rumble) { PAD.lastUse = performance.now(); rumble(200, 0.6, 0.6); } };
 $('padReset').onclick = () => { PCFG = PAD_DEFAULT(); savePad(); stopListen(); showPadToast('Standard-Belegung wiederhergestellt'); };

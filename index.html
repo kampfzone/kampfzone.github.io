@@ -698,6 +698,18 @@
     <button id="btnGear" class="sec">🕹️ Schalten (Auto): Automatik</button>
     <button id="btnKbCfg" class="sec pcOnly">⌨️ Tastatur &amp; Maus anpassen</button>
     <button id="btnPadCfg" class="sec">🎮 Controller anpassen</button>
+    <div id="ffbBox" class="hidden">
+      <button id="btnFfb" class="sec">🛞 Lenkrad-FFB verbinden</button>
+      <div id="ffbOpts" class="hidden">
+        <label>Lenkrad-Kraft: <span id="ffbStrVal"></span></label>
+        <input id="ffbStrIn" type="range" min="0" max="1" step="0.05">
+        <div class="padToggles">
+          <button id="ffbInv" class="sec small"></button>
+          <button id="ffbTest" class="sec small">↻ Kurz testen (Hände weg!)</button>
+        </div>
+      </div>
+      <div id="ffbStat" class="hidden" style="font-size:12.5px;line-height:1.45;color:#ffe9a8;background:rgba(255,204,51,.1);border:1px solid #6a5a2a;border-radius:8px;padding:8px 10px;margin-top:6px"></div>
+    </div>
     <button id="setClose">Fertig</button>
   </div>
 </div>
@@ -717,6 +729,8 @@
     <input id="padSensIn" type="range" min="0.3" max="3" step="0.05">
     <label>Toter Bereich der Sticks: <span id="padDeadVal"></span></label>
     <input id="padDeadIn" type="range" min="0.05" max="0.35" step="0.01">
+    <label>Vibrationsstärke: <span id="padRumbleVal"></span></label>
+    <input id="padRumbleIn" type="range" min="0" max="1.5" step="0.05">
     <div class="padToggles">
       <button id="padInvY" class="sec small"></button>
       <button id="padAssist" class="sec small"></button>
@@ -796,37 +810,38 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261212-190750"></script>
-<script src="js/lang.js?v=20261212-190750"></script>
+<script src="js/lang-en.js?v=20261213-171725"></script>
+<script src="js/lang.js?v=20261213-171725"></script>
 <script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}   // echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261212-190750"><\/script><script src="js/map-veitsbronn.js?v=20261212-190750"><\/script>`);
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261212-190750"><\/script><script src="js/${m}-extra.js?v=20261212-190750"><\/script>`); }</script><script src="js/core.js?v=20261212-190750"></script>
-<script src="js/map-kreppendorf.js?v=20261212-190750"></script><script src="js/bunker.js?v=20261212-190750"></script><script src="js/trees-blender.js?v=20261212-190750"></script><script src="js/map.js?v=20261212-190750"></script>
-<script src="js/models.js?v=20261212-190750"></script>
-<script src="js/game.js?v=20261212-190750"></script>
+  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261213-171725"><\/script><script src="js/map-veitsbronn.js?v=20261213-171725"><\/script>`);
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261213-171725"><\/script><script src="js/${m}-extra.js?v=20261213-171725"><\/script>`); }</script><script src="js/core.js?v=20261213-171725"></script>
+<script src="js/map-kreppendorf.js?v=20261213-171725"></script><script src="js/bunker.js?v=20261213-171725"></script><script src="js/trees-blender.js?v=20261213-171725"></script><script src="js/map.js?v=20261213-171725"></script>
+<script src="js/models.js?v=20261213-171725"></script>
+<script src="js/game.js?v=20261213-171725"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/charmodel.js?v=20261212-190750"></script>
-<script src="js/ladder.js?v=20261212-190750"></script>
-<script src="js/vehicles.js?v=20261212-190750"></script>
-<script src="js/net.js?v=20261212-190750"></script><script src="js/boss.js?v=20261212-190750"></script>
-<script src="js/admin.js?v=20261212-190750"></script>
-<script src="js/scope.js?v=20261212-190750"></script>
-<script src="js/ui.js?v=20261212-190750"></script>
-<script src="js/jobs.js?v=20261212-190750"></script>
-<script src="js/gamepad.js?v=20261212-190750"></script>
-<script src="js/keybinds.js?v=20261212-190750"></script>
-<script src="js/tuning.js?v=20261212-190750"></script>
-<script src="js/gunshop.js?v=20261212-190750"></script>
-<script src="js/robbery.js?v=20261212-190750"></script>
-<script src="js/attach.js?v=20261212-190750"></script>
-<script src="js/boerse.js?v=20261212-190750"></script>
-<script src="js/grass.js?v=20261212-190750"></script>
-<script src="js/record.js?v=20261212-190750"></script>
-<script src="js/postfx.js?v=20261212-190750"></script>
-<script src="js/gfxmenu.js?v=20261212-190750"></script>
-<script src="js/sfx.js?v=20261212-190750"></script>
-<script src="js/voice.js?v=20261212-190750"></script>
-<script src="js/crazy.js?v=20261212-190750"></script>
+<script src="js/charmodel.js?v=20261213-171725"></script>
+<script src="js/ladder.js?v=20261213-171725"></script>
+<script src="js/vehicles.js?v=20261213-171725"></script>
+<script src="js/net.js?v=20261213-171725"></script><script src="js/boss.js?v=20261213-171725"></script>
+<script src="js/admin.js?v=20261213-171725"></script>
+<script src="js/scope.js?v=20261213-171725"></script>
+<script src="js/ui.js?v=20261213-171725"></script>
+<script src="js/jobs.js?v=20261213-171725"></script>
+<script src="js/gamepad.js?v=20261213-171725"></script>
+<script src="js/ffb.js?v=20261213-171725"></script>
+<script src="js/keybinds.js?v=20261213-171725"></script>
+<script src="js/tuning.js?v=20261213-171725"></script>
+<script src="js/gunshop.js?v=20261213-171725"></script>
+<script src="js/robbery.js?v=20261213-171725"></script>
+<script src="js/attach.js?v=20261213-171725"></script>
+<script src="js/boerse.js?v=20261213-171725"></script>
+<script src="js/grass.js?v=20261213-171725"></script>
+<script src="js/record.js?v=20261213-171725"></script>
+<script src="js/postfx.js?v=20261213-171725"></script>
+<script src="js/gfxmenu.js?v=20261213-171725"></script>
+<script src="js/sfx.js?v=20261213-171725"></script>
+<script src="js/voice.js?v=20261213-171725"></script>
+<script src="js/crazy.js?v=20261213-171725"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {

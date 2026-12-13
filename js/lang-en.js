@@ -50,7 +50,7 @@ exact: {
 "🎮 CONTROLLER": "🎮 CONTROLLER", "Kein Controller erkannt – drücke einen Knopf am Controller.": "No controller detected – press a button on the controller.", "⏭ Überspringen": "⏭ Skip",
 "▶ Alles der Reihe nach einrichten (Sticks + Tasten)": "▶ Set up everything step by step (sticks + buttons)", "▶ Alles der Reihe nach einrichten (Sticks/Lenkrad/Pedale + Tasten)": "▶ Set up everything step by step (sticks/wheel/pedals + buttons)",
 "Sticks – anklicken, dann den Stick in die angezeigte Richtung drücken": "Sticks – click, then push the stick in the direction shown", "Tasten – anklicken, dann die neue Taste drücken": "Buttons – click, then press the new button",
-"Blick-Empfindlichkeit (rechter Stick):": "Look sensitivity (right stick):", "Toter Bereich der Sticks:": "Stick dead zone:", "Standard": "Default",
+"Blick-Empfindlichkeit (rechter Stick):": "Look sensitivity (right stick):", "Toter Bereich der Sticks:": "Stick dead zone:", "Vibrationsstärke:": "Vibration strength:", "Standard": "Default",
 "⌨️ TASTATUR & MAUS": "⌨️ KEYBOARD & MOUSE", "Feld anklicken, dann die neue Taste, Maustaste oder das Mausrad drücken.": "Click a field, then press the new key, mouse button or mouse wheel.",
 "Entf": "Del", "= Feld leeren,": "= clear field,", "= abbrechen. Jede Aktion kann 2 Tasten haben.": "= cancel. Every action can have 2 keys.",
 "Taste drücken…": "Press a key…", "Diese Taste ist mehrfach belegt": "This key is used more than once",

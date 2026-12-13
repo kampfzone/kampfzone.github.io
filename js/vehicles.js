@@ -1191,6 +1191,7 @@ function updateRide(dt) {
     : Math.atan2(ride.vel.y, Math.max(4, sp)) * 0.7;
   ride.pitch = (ride.pitch || 0) + (pitchT - (ride.pitch || 0)) * Math.min(1, dt * (ride.onGround ? 14 : 3));
   if (ride.blocked && sp > 2.5) {
+    ride.crashT = performance.now(); ride.crashV = sp;   // für Vibration / Lenkrad-Force-Feedback (ffb.js)
     if (sp > 8) { sndThud(0.8); me.shake = Math.max(me.shake, 0.4); }
     ride.speed *= 0.25;
     if (isCar) { ride.cvx *= 0.3; ride.cvz *= 0.3; ride.yawRate *= 0.3; if (sp > 6 && DRIFT.pts > 0) { showMsg('💥 CRASH! Drift verloren'); DRIFT.pts = 0; DRIFT.time = 0; } }
@@ -1783,6 +1784,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   let u = ride.cvx * fx() + ride.cvz * fz(), vy = -(ride.cvx * Math.sin(ride.yaw) + ride.cvz * Math.cos(ride.yaw)), r = ride.yawRate || 0;
   let ax = ride.ax || 0, wheelspin = 0, wR = ride.wR === undefined ? u : ride.wR;
   const N = Math.max(2, Math.ceil(dt / 0.006)), h = dt / N, man = GBX.mode > 0 && !ride._stat;
+  let ffbSat = 0;   // Rückstellmoment der Vorderräder (für Force Feedback, ffb.js)
   if (analog) steerIn = Math.sign(steerIn) * Math.pow(Math.abs(steerIn), 0.7);   // Lenkrad: kleine Ausschläge wirken schon spürbar
   ride.steerS += (steerIn - ride.steerS) * Math.min(1, (analog ? 20 : 7) * dt);
   for (let k = 0; k < N; k++) {
@@ -1819,6 +1821,8 @@ function carDrive(dt, thr, steerIn, hand, analog) {
     // Vorderreifen: Schräglauf → Haftungskurve, beim Bremsen weniger Seitenhalt
     const alphaF = Math.atan2(vy + K.a * r, au) - delta * sgn;
     const FyF = pacejka(alphaF, FzF, K.muF, K.BF) * lowK * Math.sqrt(Math.max(0, 1 - (FxF / (K.muF * FzF)) ** 2));
+    // Lenkgefühl: Seitenkraft vorne × Nachlauf (wird bei großem Schräglauf kleiner → Lenkung wird am Limit leicht)
+    ffbSat = sgn * (-FyF / (K.muF * FzF)) * Math.max(0, 1 - Math.abs(alphaF) / 0.4);
     // Bewegungsgleichungen
     const cd = Math.cos(delta), sd = Math.sin(delta);
     const Fdrag = K.drag * u * Math.abs(u) + K.roll * Math.sign(u) * Math.min(1, Math.abs(u));
@@ -1845,7 +1849,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   }
   const sx = Math.sin(ride.yaw), sz = Math.cos(ride.yaw);
   ride.cvx = fx() * u - sx * vy; ride.cvz = fz() * u - sz * vy;
-  ride.yawRate = r; ride.ax = ax; ride.wspin = wheelspin; ride.wR = wR;
+  ride.yawRate = r; ride.ax = ax; ride.wspin = wheelspin; ride.wR = wR; ride.ffbSat = ffbSat;
   if (man) {   // Drehzahl für Anzeige und Motorsound
     ride.shiftT = Math.max(0, (ride.shiftT || 0) - dt);
     const g = ride.gear || 0, top = K.rev * (g > 0 ? GEAR_R[g - 1] : 0.3) * (ride.nitroT > 0 ? 1.2 : 1);
