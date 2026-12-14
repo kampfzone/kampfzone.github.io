@@ -90,7 +90,7 @@
     const t = performance.now();
     const inVeh = running && locked && myId && me.alive && ride.v >= 0 && ride.kind !== 'heli' && ride.kind !== 'plane';
     const inCar = inVeh && ride.kind === 'car';
-    let Fd = 0;   // Kraft im Lenk-Sinn des Spiels: + = nach links (wie ride.steerS)
+    let Fd = 0, FdFull = 0;   // Kraft im Lenk-Sinn des Spiels: + = nach links (wie ride.steerS)
     if (inVeh) {
       const sp = Math.hypot(ride.vel.x, ride.vel.z), spK = Math.min(1, sp / 18), road = ride.onRoad !== false;
       // Ereignisse
@@ -121,23 +121,29 @@
       if (inCar) {
         // Zentrierkraft (Regler) wirkt schon im Stand, mit Tempo stärker; dazu das Rückstellmoment der Reifen
         // Reifen-Gefühl × Regler „Lenkrad-Kraft“; Feder zur Mitte × Regler „Zentrierkraft“ (direkt, nicht nochmal abgeschwächt)
-        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 * CFG.str - ((ride.steerS || 0) - (ride.ffbFree || 0) * Math.min(1, sp / 6)) * CFG.center * 1.6 * (0.6 + 0.4 * spK);   // Feder zur Stellung, in die die Räder rollen wollen (gerade: Mitte, Drift: Gegenlenken)
-        if (!road) Fd *= 0.6;                 // Gras: Lenkung leichter
-        if (!ride.onGround) Fd *= 0.15;       // in der Luft: Räder hängen frei
+        const tire = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85;
+        const spring = -((ride.steerS || 0) - (ride.ffbFree || 0) * Math.min(1, sp / 6)) * 1.6 * (0.6 + 0.4 * spK);   // Feder zur Stellung, in die die Räder rollen wollen (gerade: Mitte, Drift: Gegenlenken)
+        const surf = (road ? 1 : 0.6) * (ride.onGround ? 1 : 0.15);   // Gras: leichter · in der Luft: Räder hängen frei
+        Fd = (tire * CFG.str + spring * CFG.center) * surf;
+        FdFull = (tire * (CFG.str > 0 ? 1 : 0) + spring * (CFG.center > 0 ? 1 : 0)) * surf;   // gleiche Kraft in voller Stärke: entscheidet, OB Kraft kommt
       }
     } else { S.jolts.length = 0; S.onRoad = true; S.land = 0; S.climb = 0; }
 
     if (!S.port) return;
-    if (t < S.testUntil) Fd = S.testF;        // Test-Knopf
-    S.f += (Fd - S.f) * Math.min(1, dt * 25);  // glätten (~40 ms), damit der Motor nicht zittert
-    let total = S.f + (t < S.testUntil ? 0 : joltForce(t) * CFG.str);
+    if (t < S.testUntil) Fd = FdFull = S.testF;   // Test-Knopf
+    const k = Math.min(1, dt * 25);             // glätten (~40 ms), damit der Motor nicht zittert
+    S.f += (Fd - S.f) * k; S.fFull = (S.fFull || 0) + (FdFull - (S.fFull || 0)) * k;
+    const jf = t < S.testUntil ? 0 : joltForce(t);
+    let total = S.f + jf * CFG.str, totalFull = S.fFull + (CFG.str > 0 ? jf : 0);
     // Spiel-Lenkrichtung → Achse des Lenkrads (moveX ist beim Arduino-Lenkrad umgedreht eingerichtet)
     const ax = PCFG.axes && PCFG.axes.moveX;
     let raw = -total * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
     // Mindestkraft: der Motor zieht erst ab einer Schwelle – kleine Kräfte werden darauf angehoben, ganz nah an der Mitte = 0 (kein Zittern)
     const x = Math.max(-1, Math.min(1, raw));
     const top = t < S.testUntil ? 100 : Math.max(MIN_F, Math.round(CFG.max * 100));   // Regler „Max. Kraft“: Obergrenze
-    S.out = Math.abs(raw) < 0.04 ? 0 : Math.round(Math.sign(x) * (MIN_F + (top - MIN_F) * Math.min(1, Math.abs(x))));
+    // OB und WOHIN Kraft kommt, entscheidet die volle Kraft (Regler leise ≠ gar nichts); wie STARK, die Regler
+    const rawFull = -totalFull * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
+    S.out = Math.abs(rawFull) < 0.04 ? 0 : Math.round(Math.sign(rawFull) * (MIN_F + (top - MIN_F) * Math.min(1, Math.max(0, Math.sign(rawFull) * x))));
     S.lastTick = t;
   }
 
