@@ -94,7 +94,7 @@ const padAxis = (gp, k) => {
     const v = raw < mid ? (raw - mid) / Math.max(0.05, mid - c.mn) : (raw - mid) / Math.max(0.05, c.mx - mid);
     return Math.max(-1, Math.min(1, v)) * (c.inv ? -1 : 1);
   }
-  const rest = c.r || 0, v = Math.abs(rest) > 0.5 ? (raw - rest) / 2 : raw;
+  const rest = k === 'moveX' ? 0 : (c.r || 0), v = Math.abs(rest) > 0.5 ? (raw - rest) / 2 : raw;   // Lenken: Mitte ist immer 0 (eine alte, schief gespeicherte Ruhestellung wird ignoriert); Ruhestellung nur für Pedale
   return v * (c.inv ? -1 : 1);
 };
 const savePad = () => { try { localStorage.setItem('kz_pad', JSON.stringify(PCFG)); } catch (e) {} };
