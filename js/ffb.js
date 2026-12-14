@@ -122,7 +122,8 @@
         // Zentrierkraft (Regler) wirkt schon im Stand, mit Tempo stärker; dazu das Rückstellmoment der Reifen
         // Reifen-Gefühl × Regler „Lenkrad-Kraft“; Feder zur Mitte × Regler „Zentrierkraft“ (direkt, nicht nochmal abgeschwächt)
         const tire = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85;
-        const spring = -((ride.steerS || 0) - (ride.ffbFree || 0) * Math.min(1, sp / 6)) * 1.6 * (0.6 + 0.4 * spK);   // Feder zur Stellung, in die die Räder rollen wollen (gerade: Mitte, Drift: Gegenlenken)
+        const drift = Math.min(1, Math.max(0, ((ride.slip || 0) - 0.2) / 0.15)) * Math.min(1, sp / 6);   // nur im echten Drift Richtung Gegenlenken, sonst immer zur Mitte
+        const spring = -((ride.steerS || 0) - (ride.ffbFree || 0) * drift) * 1.6;   // Feder zur Stellung, in die die Räder rollen wollen (gerade: Mitte, Drift: Gegenlenken)
         const surf = (road ? 1 : 0.6) * (ride.onGround ? 1 : 0.15);   // Gras: leichter · in der Luft: Räder hängen frei
         Fd = (tire * CFG.str + spring * CFG.center) * surf;
         FdFull = (tire * (CFG.str > 0 ? 1 : 0) + spring * (CFG.center > 0 ? 1 : 0)) * surf;   // gleiche Kraft in voller Stärke: entscheidet, OB Kraft kommt
@@ -143,7 +144,7 @@
     const top = t < S.testUntil ? 100 : Math.max(MIN_F, Math.round(CFG.max * 100));   // Regler „Max. Kraft“: Obergrenze
     // OB und WOHIN Kraft kommt, entscheidet die volle Kraft (Regler leise ≠ gar nichts); wie STARK, die Regler
     const rawFull = -totalFull * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
-    S.out = Math.abs(rawFull) < 0.04 ? 0 : Math.round(Math.sign(rawFull) * (MIN_F + (top - MIN_F) * Math.min(1, Math.max(0, Math.sign(rawFull) * x))));
+    S.out = Math.abs(rawFull) < 0.025 ? 0 : Math.round(Math.sign(rawFull) * (MIN_F + (top - MIN_F) * Math.min(1, Math.max(0, Math.sign(rawFull) * x))));
     S.lastTick = t;
   }
 
@@ -171,7 +172,7 @@
 
   /* ---------- Einbinden ---------- */
   // gleichmäßig senden (30×/s), egal wie ruckelig die Bilder kommen; bleibt das Spiel >300 ms hängen → 0
-  const MIN_F = 7;   // knapp über der Arduino-Schwelle; Stärke regelt das Arduino über die Einschaltdauer
+  const MIN_F = 25;   // genug, dass das Rad zügig zur Mitte fährt (F40 ≈ voller Weg in 1,5 s)   // knapp über der Arduino-Schwelle; Stärke regelt das Arduino über die Einschaltdauer
   setInterval(() => { if (!S.port) return; send(performance.now() - (S.lastTick || 0) > 300 ? 0 : S.out); }, 33);
   const _pg = window.pollGamepad;
   window.pollGamepad = dt => { if (_pg) _pg(dt); try { tick(dt); } catch (e) {} };
