@@ -1850,6 +1850,8 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   const sx = Math.sin(ride.yaw), sz = Math.cos(ride.yaw);
   ride.cvx = fx() * u - sx * vy; ride.cvz = fz() * u - sz * vy;
   ride.yawRate = r; ride.ax = ax; ride.wspin = wheelspin; ride.wR = wR; ride.ffbSat = ffbSat;
+  // Wohin die Vorderräder von selbst wollen (Fahrtrichtung der Vorderachse, in Lenk-Einheiten -1..1): im Drift = Gegenlenken
+  ride.ffbFree = Math.max(-1, Math.min(1, Math.atan2(vy + K.a * r, Math.max(Math.abs(u), 2.5)) * (u < -0.5 ? -1 : 1) / K.maxSteer));
   if (man) {   // Drehzahl für Anzeige und Motorsound
     ride.shiftT = Math.max(0, (ride.shiftT || 0) - dt);
     const g = ride.gear || 0, top = K.rev * (g > 0 ? GEAR_R[g - 1] : 0.3) * (ride.nitroT > 0 ? 1.2 : 1);

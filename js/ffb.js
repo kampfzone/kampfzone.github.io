@@ -121,7 +121,7 @@
       if (inCar) {
         // Zentrierkraft (Regler) wirkt schon im Stand, mit Tempo stärker; dazu das Rückstellmoment der Reifen
         // Reifen-Gefühl × Regler „Lenkrad-Kraft“; Feder zur Mitte × Regler „Zentrierkraft“ (direkt, nicht nochmal abgeschwächt)
-        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 * CFG.str - (ride.steerS || 0) * CFG.center * 1.6 * (0.6 + 0.4 * spK);
+        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 * CFG.str - ((ride.steerS || 0) - (ride.ffbFree || 0) * Math.min(1, sp / 6)) * CFG.center * 1.6 * (0.6 + 0.4 * spK);   // Feder zur Stellung, in die die Räder rollen wollen (gerade: Mitte, Drift: Gegenlenken)
         if (!road) Fd *= 0.6;                 // Gras: Lenkung leichter
         if (!ride.onGround) Fd *= 0.15;       // in der Luft: Räder hängen frei
       }
