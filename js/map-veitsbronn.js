@@ -183,7 +183,7 @@ function buildVeitsbronnMap() {
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261214-165703`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261214-171143`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');

@@ -1784,6 +1784,8 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   let u = ride.cvx * fx() + ride.cvz * fz(), vy = -(ride.cvx * Math.sin(ride.yaw) + ride.cvz * Math.cos(ride.yaw)), r = ride.yawRate || 0;
   let ax = ride.ax || 0, wheelspin = 0, wR = ride.wR === undefined ? u : ride.wR;
   const N = Math.max(2, Math.ceil(dt / 0.006)), h = dt / N, man = GBX.mode > 0 && !ride._stat;
+  // FFB-Lenkrad verbunden: keine heimliche Lenkhilfe – die Räder stehen genau so wie das Lenkrad (das Gegenlenken kommt als Kraft im Lenkrad)
+  const ffbWheel = analog && window.KZ_FFB && KZ_FFB.S.port;
   let ffbSat = 0;   // Rückstellmoment der Vorderräder (für Force Feedback, ffb.js)
   if (analog) steerIn = Math.sign(steerIn) * Math.pow(Math.abs(steerIn), 0.7);   // Lenkrad: kleine Ausschläge wirken schon spürbar
   ride.steerS += (steerIn - ride.steerS) * Math.min(1, (analog ? 20 : 7) * dt);
@@ -1794,7 +1796,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
     // Lenkung wird mit dem Tempo feiner; fadePow > 1 (F1): bei mittlerem Tempo viel Einschlag, erst sehr schnell deutlich weniger
     const sens = K.fadePow ? 1 / (1 + Math.pow(Math.abs(u) / (analog ? K.steerFade * 1.25 : K.steerFade), K.fadePow))
       : analog ? 1 / (1 + Math.abs(u) / 40) : 1 / (1 + Math.abs(u) / K.steerFade);
-    const align = Math.min(1, Math.abs(u) / 6) * (analog ? 0.5 : 0.8);
+    const align = ffbWheel ? 0 : Math.min(1, Math.abs(u) / 6) * (analog ? 0.5 : 0.8);
     const delta = Math.max(-K.maxSteer, Math.min(K.maxSteer, ride.steerS * K.maxSteer * sens + free * align));
     // Radlasten mit Gewichtsverlagerung
     const W = K.m * g, Wa = W + (K.aero || 0) * u * u;   // Abtrieb (Formel 1): drückt mit dem Tempo² auf die Reifen
@@ -1866,7 +1868,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   ride.speed = u; ride.slip = speed > 3 ? Math.abs(Math.atan2(vy, Math.abs(u))) : 0; ride.hand = hand && speed > 4;
   ride.lean += (Math.max(-0.06, Math.min(0.06, r * u * 0.005)) - ride.lean) * Math.min(1, dt * 6);   // Karosserie neigt sich nach außen
   ride.dive = (ride.dive || 0) + (Math.max(-0.04, Math.min(0.04, -ax * 0.004)) - (ride.dive || 0)) * Math.min(1, dt * 5);   // Nicken beim Bremsen/Gasgeben
-  ride.st = Math.max(-0.6, Math.min(0.6, ride.steerS * K.maxSteer + Math.atan2(vy + K.a * r, Math.max(Math.abs(u), 2.5)) * (analog ? 0.45 : 0.8)));   // sichtbarer Radeinschlag inkl. Gegenlenken
+  ride.st = Math.max(-0.6, Math.min(0.6, ride.steerS * K.maxSteer + (ffbWheel ? 0 : Math.atan2(vy + K.a * r, Math.max(Math.abs(u), 2.5)) * (analog ? 0.45 : 0.8))));   // sichtbarer Radeinschlag inkl. Gegenlenken
 }
 // Drift-Punkte → Coins (lange Drifts geben einen Multiplikator, ein Crash löscht den Drift)
 const DRIFT = { pts: 0, time: 0, idle: 0 };
