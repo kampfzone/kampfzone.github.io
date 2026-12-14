@@ -7,7 +7,7 @@
       ~40× pro Sekunde; kommt 200 ms nichts, schaltet das Arduino den Motor selbst ab (Wachhund).
       Vorzeichen: + = Lenkrad-Achse ins Plus (wie bei DirectInput). Falsche Richtung → „Richtung umdrehen“. */
 (() => {
-  const CFG = Object.assign({ str: 0.25, center: 0.6, inv: false, auto: false }, (() => { try { return JSON.parse(localStorage.getItem('kz_ffb') || 'null'); } catch (e) { return null; } })() || {});
+  const CFG = Object.assign({ str: 0.25, center: 0.6, max: 0.4, inv: false, auto: false }, (() => { try { return JSON.parse(localStorage.getItem('kz_ffb') || 'null'); } catch (e) { return null; } })() || {});
   const save = () => { try { localStorage.setItem('kz_ffb', JSON.stringify(CFG)); } catch (e) {} };
   const S = { port: null, writer: null, reader: null, busy: false, sendT: 0, f: 0, out: 0, jolts: [], crashSeen: 0, onRoad: true, land: 0, climb: 0,
     rumbleT: 0, testUntil: 0, testF: 0, msg: '', estop: false };
@@ -22,6 +22,7 @@
     el('btnFfb').textContent = S.port ? '🛞 Lenkrad-FFB: VERBUNDEN (trennen)' : '🛞 Lenkrad-FFB verbinden (eigenes Arduino-Lenkrad)';
     el('ffbOpts').classList.toggle('hidden', !S.port);
     el('ffbStrIn').value = CFG.str; el('ffbStrVal').textContent = Math.round(CFG.str * 100) + ' %';
+    el('ffbMaxIn').value = CFG.max; el('ffbMaxVal').textContent = Math.round(CFG.max * 100) + ' %';
     el('ffbCenIn').value = CFG.center; el('ffbCenVal').textContent = Math.round(CFG.center * 100) + ' %';
     el('ffbInv').textContent = 'Kraft-Richtung umdrehen: ' + (CFG.inv ? 'AN' : 'AUS');
     el('ffbStat').textContent = S.msg;
@@ -135,7 +136,8 @@
     let raw = -total * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
     // Mindestkraft: der Motor zieht erst ab einer Schwelle – kleine Kräfte werden darauf angehoben, ganz nah an der Mitte = 0 (kein Zittern)
     const x = Math.max(-1, Math.min(1, raw));
-    S.out = Math.abs(raw) < 0.04 ? 0 : Math.round(Math.sign(x) * (MIN_F + (100 - MIN_F) * Math.min(1, Math.abs(x))));
+    const top = t < S.testUntil ? 100 : Math.max(MIN_F, Math.round(CFG.max * 100));   // Regler „Max. Kraft“: Obergrenze
+    S.out = Math.abs(raw) < 0.04 ? 0 : Math.round(Math.sign(x) * (MIN_F + (top - MIN_F) * Math.min(1, Math.abs(x))));
     S.lastTick = t;
   }
 
@@ -169,6 +171,7 @@
   window.pollGamepad = dt => { if (_pg) _pg(dt); try { tick(dt); } catch (e) {} };
   if (hasSerial) {
     el('btnFfb').onclick = () => S.port ? (CFG.auto = false, save(), disconnect('Getrennt.')) : connect();
+    el('ffbMaxIn').oninput = e => { CFG.max = parseFloat(e.target.value); save(); el('ffbMaxVal').textContent = Math.round(CFG.max * 100) + ' %'; };
     el('ffbCenIn').oninput = e => { CFG.center = parseFloat(e.target.value); save(); el('ffbCenVal').textContent = Math.round(CFG.center * 100) + ' %'; };
     el('ffbStrIn').oninput = e => { CFG.str = parseFloat(e.target.value); save(); el('ffbStrVal').textContent = Math.round(CFG.str * 100) + ' %'; };
     el('ffbInv').onclick = () => { CFG.inv = !CFG.inv; save(); render(); };
