@@ -7,7 +7,7 @@
       ~40× pro Sekunde; kommt 200 ms nichts, schaltet das Arduino den Motor selbst ab (Wachhund).
       Vorzeichen: + = Lenkrad-Achse ins Plus (wie bei DirectInput). Falsche Richtung → „Richtung umdrehen“. */
 (() => {
-  const CFG = Object.assign({ str: 0.25, inv: false, auto: false }, (() => { try { return JSON.parse(localStorage.getItem('kz_ffb') || 'null'); } catch (e) { return null; } })() || {});
+  const CFG = Object.assign({ str: 0.25, center: 0.6, inv: false, auto: false }, (() => { try { return JSON.parse(localStorage.getItem('kz_ffb') || 'null'); } catch (e) { return null; } })() || {});
   const save = () => { try { localStorage.setItem('kz_ffb', JSON.stringify(CFG)); } catch (e) {} };
   const S = { port: null, writer: null, reader: null, busy: false, sendT: 0, f: 0, out: 0, jolts: [], crashSeen: 0, onRoad: true, land: 0, climb: 0,
     rumbleT: 0, testUntil: 0, testF: 0, msg: '', estop: false };
@@ -22,6 +22,7 @@
     el('btnFfb').textContent = S.port ? '🛞 Lenkrad-FFB: VERBUNDEN (trennen)' : '🛞 Lenkrad-FFB verbinden (eigenes Arduino-Lenkrad)';
     el('ffbOpts').classList.toggle('hidden', !S.port);
     el('ffbStrIn').value = CFG.str; el('ffbStrVal').textContent = Math.round(CFG.str * 100) + ' %';
+    el('ffbCenIn').value = CFG.center; el('ffbCenVal').textContent = Math.round(CFG.center * 100) + ' %';
     el('ffbInv').textContent = 'Kraft-Richtung umdrehen: ' + (CFG.inv ? 'AN' : 'AUS');
     el('ffbStat').textContent = S.msg;
     el('ffbStat').classList.toggle('hidden', !S.msg);
@@ -117,7 +118,8 @@
       }
       // Lenkrad-Kraft (nur Auto): Rückstellmoment der Vorderreifen + Zentrierung, mit dem Tempo schwerer
       if (inCar) {
-        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 - (ride.steerS || 0) * (0.1 + 0.25 * spK);
+        // Zentrierkraft (Regler) wirkt schon im Stand, mit Tempo stärker; dazu das Rückstellmoment der Reifen
+        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 - (ride.steerS || 0) * CFG.center * 2 * (0.5 + 0.5 * spK);
         if (!road) Fd *= 0.6;                 // Gras: Lenkung leichter
         if (!ride.onGround) Fd *= 0.15;       // in der Luft: Räder hängen frei
       }
@@ -130,9 +132,10 @@
     // Spiel-Lenkrichtung → Achse des Lenkrads (moveX ist beim Arduino-Lenkrad umgedreht eingerichtet)
     const ax = PCFG.axes && PCFG.axes.moveX;
     let raw = -total * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
-    let out = Math.round(Math.max(-1, Math.min(1, raw * (t < S.testUntil ? 1 : CFG.str))) * 100);
-    if (Math.abs(out) < 4) out = 0;
-    if (t - S.sendT >= 25 || (out === 0 && S.out !== 0)) { S.sendT = t; S.out = out; send(out); }
+    // Mindestkraft: der Motor zieht erst ab einer Schwelle – kleine Kräfte werden darauf angehoben, ganz nah an der Mitte = 0 (kein Zittern)
+    const x = Math.max(-1, Math.min(1, raw * (t < S.testUntil ? 1 : CFG.str)));
+    S.out = Math.abs(raw) < 0.04 ? 0 : Math.round(Math.sign(x) * (MIN_F + (100 - MIN_F) * Math.min(1, Math.abs(x))));
+    S.lastTick = t;
   }
 
   /* ---------- Explosionen in der Nähe ---------- */
@@ -158,10 +161,14 @@
   }
 
   /* ---------- Einbinden ---------- */
+  // gleichmäßig senden (30×/s), egal wie ruckelig die Bilder kommen; bleibt das Spiel >300 ms hängen → 0
+  const MIN_F = 12;
+  setInterval(() => { if (!S.port) return; send(performance.now() - (S.lastTick || 0) > 300 ? 0 : S.out); }, 33);
   const _pg = window.pollGamepad;
   window.pollGamepad = dt => { if (_pg) _pg(dt); try { tick(dt); } catch (e) {} };
   if (hasSerial) {
     el('btnFfb').onclick = () => S.port ? (CFG.auto = false, save(), disconnect('Getrennt.')) : connect();
+    el('ffbCenIn').oninput = e => { CFG.center = parseFloat(e.target.value); save(); el('ffbCenVal').textContent = Math.round(CFG.center * 100) + ' %'; };
     el('ffbStrIn').oninput = e => { CFG.str = parseFloat(e.target.value); save(); el('ffbStrVal').textContent = Math.round(CFG.str * 100) + ' %'; };
     el('ffbInv').onclick = () => { CFG.inv = !CFG.inv; save(); render(); };
     el('ffbTest').onclick = () => {
