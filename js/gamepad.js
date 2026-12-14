@@ -83,6 +83,17 @@ const padAxis = (gp, k) => {
   // Standard-Belegung nur für normale Controller – ein unbekanntes Gerät (Lenkrad) erst nach dem Einrichten benutzen
   if (!c.set && gp.pads && gp.pads[0] && !isStdPad(gp.pads[0]) && ai < SLOT_A) return 0;
   const raw = gp.axes[ai]; if (raw === undefined) return 0;
+  // Lenkrad (eigenes Gerät): ungleichen Ausschlag ausgleichen – die Ruhestellung ist die Mitte, der weiteste Ausschlag
+  // je Seite (beim Drehen gemerkt) wird zu ±1. So geht links genauso weit wie rechts.
+  if (k === 'moveX' && c.dev !== undefined && !(Math.abs(c.r || 0) > 0.5)) {
+    const mid = c.mid !== undefined ? c.mid : (c.mid = PAD.base[ai] !== undefined ? PAD.base[ai] : 0);
+    let ch = false;
+    if (c.mn === undefined || raw < c.mn) { c.mn = Math.min(raw, mid - 0.15); ch = true; }
+    if (c.mx === undefined || raw > c.mx) { c.mx = Math.max(raw, mid + 0.15); ch = true; }
+    if (ch) { clearTimeout(PAD.rngSave); PAD.rngSave = setTimeout(savePad, 1500); }
+    const v = raw < mid ? (raw - mid) / Math.max(0.05, mid - c.mn) : (raw - mid) / Math.max(0.05, c.mx - mid);
+    return Math.max(-1, Math.min(1, v)) * (c.inv ? -1 : 1);
+  }
   const rest = c.r || 0, v = Math.abs(rest) > 0.5 ? (raw - rest) / 2 : raw;
   return v * (c.inv ? -1 : 1);
 };
