@@ -119,7 +119,8 @@
       // Lenkrad-Kraft (nur Auto): Rückstellmoment der Vorderreifen + Zentrierung, mit dem Tempo schwerer
       if (inCar) {
         // Zentrierkraft (Regler) wirkt schon im Stand, mit Tempo stärker; dazu das Rückstellmoment der Reifen
-        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 - (ride.steerS || 0) * CFG.center * 2 * (0.5 + 0.5 * spK);
+        // Reifen-Gefühl × Regler „Lenkrad-Kraft“; Feder zur Mitte × Regler „Zentrierkraft“ (direkt, nicht nochmal abgeschwächt)
+        Fd = (ride.ffbSat || 0) * (0.3 + 0.7 * spK) * 0.85 * CFG.str - (ride.steerS || 0) * CFG.center * 1.6 * (0.6 + 0.4 * spK);
         if (!road) Fd *= 0.6;                 // Gras: Lenkung leichter
         if (!ride.onGround) Fd *= 0.15;       // in der Luft: Räder hängen frei
       }
@@ -128,12 +129,12 @@
     if (!S.port) return;
     if (t < S.testUntil) Fd = S.testF;        // Test-Knopf
     S.f += (Fd - S.f) * Math.min(1, dt * 25);  // glätten (~40 ms), damit der Motor nicht zittert
-    let total = S.f + (t < S.testUntil ? 0 : joltForce(t));
+    let total = S.f + (t < S.testUntil ? 0 : joltForce(t) * CFG.str);
     // Spiel-Lenkrichtung → Achse des Lenkrads (moveX ist beim Arduino-Lenkrad umgedreht eingerichtet)
     const ax = PCFG.axes && PCFG.axes.moveX;
     let raw = -total * (ax && ax.inv ? -1 : 1) * (CFG.inv ? -1 : 1);
     // Mindestkraft: der Motor zieht erst ab einer Schwelle – kleine Kräfte werden darauf angehoben, ganz nah an der Mitte = 0 (kein Zittern)
-    const x = Math.max(-1, Math.min(1, raw * (t < S.testUntil ? 1 : CFG.str)));
+    const x = Math.max(-1, Math.min(1, raw));
     S.out = Math.abs(raw) < 0.04 ? 0 : Math.round(Math.sign(x) * (MIN_F + (100 - MIN_F) * Math.min(1, Math.abs(x))));
     S.lastTick = t;
   }
