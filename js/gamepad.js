@@ -85,7 +85,7 @@ const padAxis = (gp, k) => {
   const raw = gp.axes[ai]; if (raw === undefined) return 0;
   // Lenkrad (eigenes Gerät): ungleichen Ausschlag ausgleichen – die Ruhestellung ist die Mitte, der weiteste Ausschlag
   // je Seite (beim Drehen gemerkt) wird zu ±1. So geht links genauso weit wie rechts.
-  if (k === 'moveX' && c.dev !== undefined && !(Math.abs(c.r || 0) > 0.5)) {
+  if (false && k === 'moveX' && c.dev !== undefined && !(Math.abs(c.r || 0) > 0.5)) {   // aus: die Lenkrad-Firmware gleicht die Mitte jetzt selbst aus (alte gemerkte Werte würden schief machen)
     const mid = c.mid !== undefined ? c.mid : (c.mid = PAD.base[ai] !== undefined ? PAD.base[ai] : 0);
     let ch = false;
     if (c.mn === undefined || raw < c.mn) { c.mn = Math.min(raw, mid - 0.15); ch = true; }
