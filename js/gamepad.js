@@ -388,6 +388,8 @@ function padMenu(gp, pressed, dt) {
 /* ---------- Steuerung im Spiel (frei belegbar) ---------- */
 function padGame(gp, pressed, released, dt) {
   const M = PCFG.map, on = a => pressed(btnIndex(M[a])), off = a => released(btnIndex(M[a]));
+  if (window.BIGMAP && BIGMAP.open) { touchIn.mx = touchIn.my = 0; bigMapPad(gp, pressed, dt); return; }   // große Karte: Stick/LT/RT/A/B steuern die Karte
+  if (on('board')) { const t = performance.now(); if (t - (PAD.boardT || -1e9) < 400) { $('board').classList.add('hidden'); PAD.boardT = -1e9; toggleBigMap(true); return; } PAD.boardT = t; }   // View doppelt drücken = große Karte
   // Im Fahrzeug: Lenken fast ohne Totzone (Lenkrad soll sofort reagieren)
   const rawX = padAxis(gp, 'moveX'), lx = ride.v >= 0 ? (Math.abs(rawX) < 0.02 ? 0 : (rawX - Math.sign(rawX) * 0.02) / 0.98) : padDz(rawX), ly = padDz(padAxis(gp, 'moveY')), rx = padDz(padAxis(gp, 'lookX'));
   let ry = padDz(padAxis(gp, 'lookY'));

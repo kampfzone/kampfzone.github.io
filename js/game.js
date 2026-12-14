@@ -141,7 +141,7 @@ function setLocked(v) {
   $('touchCtl').classList.toggle('hidden', !(TOUCH && locked && running));
   if (!locked) { me.trigger = false; me.scoped = false; for (const k in keys) keys[k] = false; touchIn.mx = touchIn.my = 0; touchIn.sprint = false; me.sprintTap = false; }
 }
-document.addEventListener('pointerlockchange', () => { if (!TOUCH) setLocked(document.pointerLockElement === canvas); });
+document.addEventListener('pointerlockchange', () => { if (!TOUCH && !(window.BIGMAP && BIGMAP.open && !document.pointerLockElement)) setLocked(document.pointerLockElement === canvas); });
 document.addEventListener('visibilitychange', () => { if (TOUCH && document.hidden && locked) setLocked(false); });
 
 /* ---------- Handy-Steuerung: Joystick links, Wischen rechts, Knöpfe ---------- */

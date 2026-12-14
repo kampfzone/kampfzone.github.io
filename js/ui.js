@@ -210,44 +210,284 @@ function drawRadar(dt) {
     let [x, y] = toR(window.JOB_TGT.x, window.JOB_TGT.z); const d = Math.hypot(x - R, y - R); if (d > R - 7) { x = R + (x - R) / d * (R - 7); y = R + (y - R) / d * (R - 7); }
     g.fillStyle = '#37c8ff'; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 6, y); g.lineTo(x, y + 6); g.lineTo(x - 6, y); g.closePath(); g.fill();
   }
+  navUpdate(); navDrawRadar(g, toR, R);
   // Eigener Pfeil + Sichtkegel
   g.fillStyle = 'rgba(255,255,255,0.08)'; g.beginPath(); g.moveTo(R, R); g.arc(R, R, R, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); g.fill();
   g.fillStyle = '#ffcc33'; g.beginPath(); g.moveTo(R, R - 7); g.lineTo(R - 5, R + 5); g.lineTo(R, R + 2); g.lineTo(R + 5, R + 5); g.closePath(); g.fill();
   g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.arc(R, R, R - 1, 0, 7); g.stroke();
 }
 
-/* ---------- Große Karte (Taste M): ganze Karte, Norden oben, alle Spieler mit Namen ---------- */
-const BIGMAP = { open: false, el: null, cv: null, timer: 0 };
+/* ---------- Navi: Wegpunkt auf der großen Karte setzen, Route über die Straßen (A* auf einem Straßen-Raster) ----------
+   Straßen = MAP_STREETS (auf Veitsbronn aus den OSM-Straßen gebaut). Abseits der Straßen geht es auch, kostet aber
+   ein Vielfaches – so führt die Route über Straßen, wo es welche gibt, und sonst gerade aufs Ziel zu. */
+const NAV = { tgt: null, route: null, grid: null, t: 0, calcT: -1e9, hint: '', el: null };
+const navPos = () => { const p = ride.v >= 0 ? ride.pos : me.pos; return [p.x, p.z]; };
+function navGrid() {
+  if (NAV.grid) return NAV.grid;
+  const cs = Math.max(3, Math.ceil(Math.max(RADAR.w, RADAR.h) / 1100)), nx = Math.ceil(RADAR.w / cs), nz = Math.ceil(RADAR.h / cs);
+  const road = new Uint8Array(nx * nz);
+  const mark = (x0, z0, x1, z1) => {
+    const i0 = Math.max(0, Math.floor((x0 - RADAR.x0) / cs)), i1 = Math.min(nx - 1, Math.floor((x1 - RADAR.x0) / cs));
+    const j0 = Math.max(0, Math.floor((z0 - RADAR.z0) / cs)), j1 = Math.min(nz - 1, Math.floor((z1 - RADAR.z0) / cs));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) road[j * nx + i] = 1;
+  };
+  for (const [x0, z0, x1, z1] of window.MAP_STREETS || []) mark(Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1));
+  for (const T of window.DRIFT_TRACKS || []) for (let i = 0; i < T.pts.length; i++) {
+    const [ax, az] = T.pts[i], [bx, bz] = T.pts[(i + 1) % T.pts.length], L = Math.hypot(bx - ax, bz - az);
+    for (let s = 0; s <= L; s += cs / 2) { const x = ax + (bx - ax) * s / (L || 1), z = az + (bz - az) * s / (L || 1); mark(x - 2, z - 2, x + 2, z + 2); }
+  }
+  const N = nx * nz;
+  return NAV.grid = { cs, nx, nz, road, g: new Float32Array(N), from: new Int32Array(N), stamp: new Uint32Array(N), closed: new Uint32Array(N), run: 0 };
+}
+function navFindRoute(sx, sz, tx, tz) {
+  const G = navGrid(), { cs, nx, nz, road } = G, OFF = 6;
+  const cell = (x, z) => { const i = Math.max(0, Math.min(nx - 1, Math.floor((x - RADAR.x0) / cs))), j = Math.max(0, Math.min(nz - 1, Math.floor((z - RADAR.z0) / cs))); return j * nx + i; };
+  const s = cell(sx, sz), t = cell(tx, tz), ti = t % nx, tj = (t / nx) | 0;
+  const run = ++G.run, heap = [], hf = [];   // Binär-Heap
+  const push = (n, f) => { let k = heap.length; heap.push(n); hf.push(f); while (k) { const p = (k - 1) >> 1; if (hf[p] <= f) break; heap[k] = heap[p]; hf[k] = hf[p]; k = p; } heap[k] = n; hf[k] = f; };
+  const pop = () => { const top = heap[0], ln = heap.pop(), lf = hf.pop(); if (heap.length) { let k = 0; const L = heap.length; for (;;) { let c = 2 * k + 1; if (c >= L) break; if (c + 1 < L && hf[c + 1] < hf[c]) c++; if (hf[c] >= lf) break; heap[k] = heap[c]; hf[k] = hf[c]; k = c; } heap[k] = ln; hf[k] = lf; } return top; };
+  const hH = n => { const dx = Math.abs(n % nx - ti), dz = Math.abs(((n / nx) | 0) - tj); return (Math.max(dx, dz) + 0.414 * Math.min(dx, dz)) * 1.15; };
+  G.stamp[s] = run; G.g[s] = 0; G.from[s] = -1; push(s, hH(s));
+  let found = false, it = 0;
+  while (heap.length && it++ < 600000) {
+    const n = pop(); if (G.closed[n] === run) continue; G.closed[n] = run;
+    if (n === t) { found = true; break; }
+    const i = n % nx, j = (n / nx) | 0, gn = G.g[n];
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue; const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= nz) continue;
+      const m = b * nx + a; if (G.closed[m] === run) continue;
+      const c = gn + (di && dj ? 1.414 : 1) * (road[m] && road[n] ? 1 : OFF);
+      if (G.stamp[m] !== run || c < G.g[m]) { G.stamp[m] = run; G.g[m] = c; G.from[m] = n; push(m, c + hH(m)); }
+    }
+  }
+  if (!found) return [[sx, sz], [tx, tz]];   // keine Route gefunden: gerade Linie
+  const pts = []; for (let n = t; n >= 0; n = G.from[n]) pts.push([RADAR.x0 + (n % nx + 0.5) * cs, RADAR.z0 + (((n / nx) | 0) + 0.5) * cs]);
+  pts.reverse(); pts[0] = [sx, sz]; pts[pts.length - 1] = [tx, tz];
+  // vereinfachen (Douglas-Peucker), damit die Linie glatt ist und Abbiegungen erkennbar sind
+  const simp = (a, b, out) => {
+    const [ax, az] = pts[a], [bx, bz] = pts[b], L = Math.hypot(bx - ax, bz - az) || 1; let md = 0, mi = -1;
+    for (let k = a + 1; k < b; k++) { const d = Math.abs((bx - ax) * (az - pts[k][1]) - (ax - pts[k][0]) * (bz - az)) / L; if (d > md) { md = d; mi = k; } }
+    if (md > cs * 0.6) { simp(a, mi, out); simp(mi, b, out); } else out.push(pts[b]);
+  };
+  const out = [pts[0]]; if (pts.length > 1) simp(0, pts.length - 1, out);
+  return out;
+}
+// nächster Punkt der Route: Abstand, Segment, Strecke bis zum Ende ab dort
+function navNearest(x, z) {
+  const r = NAV.route; let best = 1e9, bi = 0, bt = 0;
+  for (let i = 0; i + 1 < r.length; i++) {
+    const [ax, az] = r[i], [bx, bz] = r[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = Math.hypot(ax + dx * u - x, az + dz * u - z);
+    if (d < best) { best = d; bi = i; bt = u; }
+  }
+  return { d: best, i: bi, u: bt };
+}
+function navSet(x, z) {
+  if (x === null) { NAV.tgt = NAV.route = null; NAV.hint = ''; navHud(); return; }
+  NAV.tgt = { x, z }; NAV.calcT = -1e9; NAV.route = null; navUpdate(true);
+}
+function navUpdate(force) {
+  if (!NAV.tgt) { navHud(); return; }
+  const [x, z] = navPos(), now = performance.now(), dT = Math.hypot(NAV.tgt.x - x, NAV.tgt.z - z);
+  if (dT < (ride.v >= 0 ? 18 : 8)) { navSet(null); if (window.showMsg) showMsg('📍 Ziel erreicht!'); return; }
+  const cs = navGrid().cs;
+  let near = NAV.route && navNearest(x, z);
+  if (force || !NAV.route || (near.d > Math.max(25, cs * 3) && now - NAV.calcT > 1500)) {
+    NAV.calcT = now; NAV.route = navFindRoute(x, z, NAV.tgt.x, NAV.tgt.z); near = navNearest(x, z);
+  }
+  // gefahrene Teile abschneiden
+  if (near.i > 0) { NAV.route = NAV.route.slice(near.i); near.i = 0; }
+  NAV.route[0] = [x, z];
+  // Hinweis: nächste Abbiegung (Richtungswechsel > 35°)
+  const r = NAV.route; let dist = 0, hint = '';
+  for (let i = 0; i + 1 < r.length; i++) {
+    const [ax, az] = r[i], [bx, bz] = r[i + 1]; dist += Math.hypot(bx - ax, bz - az);
+    if (i + 2 < r.length && !hint) {
+      const [cx, cz] = r[i + 2], a1 = Math.atan2(bz - az, bx - ax), a2 = Math.atan2(cz - bz, cx - bx);
+      let da = a2 - a1; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+      if (Math.abs(da) > 0.6 && dist > 4) { const m = Math.round(dist / 10) * 10; hint = `${da > 0 ? '↱' : '↰'} in ${m < 10 ? 'wenigen' : m} m ${da > 0 ? 'rechts' : 'links'}`; }
+    }
+  }
+  NAV.hint = (hint || '⬆ geradeaus') + ` · 📍 ${dist < 1000 ? Math.round(dist) + ' m' : (dist / 1000).toFixed(1) + ' km'}`;
+  navHud();
+}
+function navHud() {
+  if (!NAV.el) {
+    NAV.el = document.createElement('div');
+    NAV.el.style.cssText = 'position:fixed;z-index:12;pointer-events:none;background:rgba(10,14,12,.78);color:#fff;font:700 13px system-ui,sans-serif;padding:4px 9px;border-radius:8px;border:1px solid #37e07a;white-space:nowrap;display:none;transform:translateX(-50%)';
+    document.body.appendChild(NAV.el);
+  }
+  const show = !!(NAV.tgt && NAV.hint && running);
+  NAV.el.style.display = show ? 'block' : 'none';
+  if (TOUCH && NAV.mapBtn) { const r = $('radar').getBoundingClientRect(); NAV.mapBtn.style.left = (r.left + r.width / 2 - 17) + 'px'; NAV.mapBtn.style.top = (r.bottom + (show ? 30 : 4)) + 'px'; NAV.mapBtn.style.display = running ? 'block' : 'none'; }
+  if (!show) return;
+  const r = $('radar').getBoundingClientRect();
+  NAV.el.textContent = NAV.hint; NAV.el.style.left = (r.left + r.width / 2) + 'px'; NAV.el.style.top = (r.bottom + 4) + 'px';
+}
+function navDrawRadar(g, toR, R) {
+  if (!NAV.tgt || !NAV.route) return;
+  g.save(); g.beginPath(); g.arc(R, R, R - 2, 0, 7); g.clip();
+  g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 7; g.lineJoin = g.lineCap = 'round'; g.beginPath();
+  for (const [x, z] of NAV.route) g.lineTo(...toR(x, z)); g.stroke();
+  g.strokeStyle = '#37e07a'; g.lineWidth = 4; g.stroke(); g.restore();
+  let [x, y] = toR(NAV.tgt.x, NAV.tgt.z); const d = Math.hypot(x - R, y - R);
+  if (d > R - 9) { x = R + (x - R) / d * (R - 9); y = R + (y - R) / d * (R - 9); }
+  navPin(g, x, y, 0.8);
+}
+function navPin(g, x, y, s) {
+  g.save(); g.translate(x, y); g.scale(s, s);
+  g.fillStyle = '#ff3b6b'; g.strokeStyle = '#000'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-4, -8, -10, -12, -10, -18); g.arc(0, -18, 10, Math.PI, 0); g.bezierCurveTo(10, -12, 4, -8, 0, 0); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, -18, 4, 0, 7); g.fill(); g.restore();
+}
+window.navSet = navSet;
+if (TOUCH) {   // Handy: Knopf unter der Minikarte öffnet die große Karte
+  const b = NAV.mapBtn = document.createElement('div'); b.textContent = '🗺';
+  b.style.cssText = 'position:fixed;z-index:12;width:34px;height:30px;line-height:30px;text-align:center;font-size:19px;background:rgba(10,14,12,.7);border-radius:8px;display:none';
+  b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); toggleBigMap(); });
+  document.body.appendChild(b);
+}
+
+/* ---------- Große Karte (Taste K): zoomen (Mausrad, +/−, zwei Finger), ziehen = verschieben, klicken = Ziel setzen ---------- */
+const BIGMAP = { open: false, el: null, cv: null, timer: 0, zoom: 1, cx: 0, cz: 0, ptr: new Map(), pinch: 0, moved: 0, view: null };
+window.BIGMAP = BIGMAP;
 function toggleBigMap(force) {
+  const was = BIGMAP.open;
   BIGMAP.open = force !== undefined ? force : !BIGMAP.open;
   if (!BIGMAP.el) {
     const el = BIGMAP.el = document.createElement('div'); el.id = 'bigMap';
-    el.style.cssText = 'position:fixed;inset:0;z-index:40;background:rgba(6,10,8,.82);display:none;align-items:center;justify-content:center;flex-direction:column';
-    el.innerHTML = `<div style="color:#ffcc33;font:800 18px system-ui,sans-serif;margin:6px 0 8px;text-shadow:0 1px 3px #000">🗺 KARTE <span style="color:#cfd8cf;font-weight:600;font-size:14px">· ${TOUCH ? 'antippen = schließen' : kbK('bigmap') + ' = schließen'} · 🟡 du · 🔵 Mitspieler im Team · 🔴 Gegner · ⚪ Bots</span></div><canvas></canvas>`;
-    BIGMAP.cv = el.querySelector('canvas'); BIGMAP.cv.style.cssText = 'border-radius:10px;box-shadow:0 4px 30px rgba(0,0,0,.6);max-width:96vw;max-height:88vh';
-    el.addEventListener('pointerdown', e => { if (TOUCH || e.target === el) toggleBigMap(false); });
+    el.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(6,10,8,.82);display:none;align-items:center;justify-content:center;flex-direction:column;touch-action:none;user-select:none';
+    const bs = 'pointer-events:auto;cursor:pointer;min-width:38px;height:38px;border:0;border-radius:9px;background:rgba(30,36,32,.92);color:#fff;font:800 20px system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.5);padding:0 9px';
+    el.innerHTML = `<div style="color:#ffcc33;font:800 18px system-ui,sans-serif;margin:6px 0 8px;text-shadow:0 1px 3px #000;text-align:center;padding:0 8px">🗺 KARTE <span style="color:#cfd8cf;font-weight:600;font-size:13px">· ${TOUCH ? 'zwei Finger = zoomen · ziehen = verschieben · tippen = Ziel setzen' : 'Mausrad = zoomen · ziehen = verschieben · klicken = Ziel setzen/löschen · ' + kbK('bigmap') + ' = schließen'}</span></div>
+      <div style="position:relative"><canvas style="display:block;border-radius:10px;box-shadow:0 4px 30px rgba(0,0,0,.6);cursor:crosshair;touch-action:none"></canvas>
+      <div style="position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:7px">
+        <button data-a="close" style="${bs};background:#a33">✕</button><button data-a="in" style="${bs}">＋</button><button data-a="out" style="${bs}">−</button><button data-a="me" style="${bs}" title="zu mir">◎</button><button data-a="del" style="${bs};font-size:15px" title="Ziel löschen">📍✕</button>
+      </div><div data-i="info" style="position:absolute;left:10px;bottom:10px;color:#fff;font:700 14px system-ui,sans-serif;background:rgba(0,0,0,.55);padding:4px 9px;border-radius:7px"></div></div>`;
+    BIGMAP.cv = el.querySelector('canvas'); BIGMAP.info = el.querySelector('[data-i=info]');
+    el.querySelectorAll('button').forEach(b => b.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); bigMapBtn(b.dataset.a); }));
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === el) toggleBigMap(false); });
+    for (const ev of ['mousedown', 'mouseup', 'click', 'contextmenu', 'touchstart', 'touchmove']) el.addEventListener(ev, e => { e.stopPropagation(); if (ev === 'contextmenu' || ev === 'touchmove') e.preventDefault(); }, { passive: false });
+    const cv = BIGMAP.cv;
+    cv.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); const r = cv.getBoundingClientRect(); bigMapZoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    el.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    cv.addEventListener('pointerdown', e => { e.stopPropagation(); cv.setPointerCapture(e.pointerId); BIGMAP.ptr.set(e.pointerId, [e.clientX, e.clientY]); BIGMAP.moved = BIGMAP.ptr.size > 1 ? 99 : 0; BIGMAP.pinch = 0; });
+    cv.addEventListener('pointermove', e => {
+      const p = BIGMAP.ptr.get(e.pointerId); if (!p) return; const V = BIGMAP.view; if (!V) return;
+      if (BIGMAP.ptr.size === 1) {
+        const dx = e.clientX - p[0], dy = e.clientY - p[1]; BIGMAP.moved += Math.abs(dx) + Math.abs(dy);
+        if (BIGMAP.moved > 6) { BIGMAP.cx -= dx / V.k; BIGMAP.cz -= dy / V.k; bigMapClamp(); drawBigMap(); }
+        p[0] = e.clientX; p[1] = e.clientY;
+      } else {
+        p[0] = e.clientX; p[1] = e.clientY; const [a, b] = [...BIGMAP.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = cv.getBoundingClientRect();
+        if (BIGMAP.pinch) bigMapZoomAt(d / BIGMAP.pinch, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top);
+        BIGMAP.pinch = d;
+      }
+    });
+    const up = e => {
+      if (!BIGMAP.ptr.has(e.pointerId)) return; BIGMAP.ptr.delete(e.pointerId); BIGMAP.pinch = 0;
+      if (e.type === 'pointerup' && BIGMAP.moved <= 6 && !BIGMAP.ptr.size) { const r = cv.getBoundingClientRect(); bigMapTap(e.clientX - r.left, e.clientY - r.top); }
+      if (BIGMAP.ptr.size) BIGMAP.moved = 99;
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     document.body.appendChild(el);
+    window.addEventListener('keydown', e => {
+      if (!BIGMAP.open) return;
+      if (e.code === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); toggleBigMap(false); }
+      else if (e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'BracketRight') bigMapBtn('in');
+      else if (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.code === 'Slash') bigMapBtn('out');
+    }, true);
   }
   BIGMAP.el.style.display = BIGMAP.open ? 'flex' : 'none';
   clearInterval(BIGMAP.timer);
+  if (BIGMAP.open && !was) {
+    const [x, z] = navPos(); BIGMAP.cx = x; BIGMAP.cz = z;   // beim Öffnen: auf mich zentriert, etwas hineingezoomt bei großen Karten
+    BIGMAP.zoom = Math.max(1, Math.min(6, Math.max(RADAR.w, RADAR.h) / 900)); BIGMAP.ptr.clear();
+    if (!TOUCH && document.pointerLockElement) document.exitPointerLock();   // Mauszeiger frei für die Karte
+  }
   if (BIGMAP.open) { drawBigMap(); BIGMAP.timer = setInterval(() => { if (!running) toggleBigMap(false); else drawBigMap(); }, 120); }
+  else if (was && running && !TOUCH && !document.pointerLockElement && typeof lockPointer === 'function') lockPointer();
+}
+function bigMapBase() {
+  const W = Math.round(Math.max(300, Math.min(innerWidth * 0.96, 1600))), Hh = Math.round(Math.max(220, innerHeight - (TOUCH ? 60 : 80)));
+  return { W, Hh, fit: Math.min(W / RADAR.w, Hh / RADAR.h) };
+}
+function bigMapClamp() {
+  BIGMAP.zoom = Math.max(1, Math.min(BIGMAP.zoom, 60 / bigMapBase().fit));   // höchstens 60 Pixel pro Meter
+  BIGMAP.cx = Math.max(RADAR.x0, Math.min(RADAR.x0 + RADAR.w, BIGMAP.cx)); BIGMAP.cz = Math.max(RADAR.z0, Math.min(RADAR.z0 + RADAR.h, BIGMAP.cz));
+}
+function bigMapZoomAt(f, px, py) {
+  const V = BIGMAP.view; if (!V) return;
+  const wx = BIGMAP.cx + (px - V.w / 2) / V.k, wz = BIGMAP.cz + (py - V.h / 2) / V.k;
+  BIGMAP.zoom *= f; bigMapClamp();
+  const k = bigMapBase().fit * BIGMAP.zoom; BIGMAP.cx = wx - (px - V.w / 2) / k; BIGMAP.cz = wz - (py - V.h / 2) / k; bigMapClamp(); drawBigMap();
+}
+function bigMapBtn(a) {
+  const V = BIGMAP.view;
+  if (a === 'close') toggleBigMap(false);
+  else if (a === 'in' || a === 'out') { if (V) bigMapZoomAt(a === 'in' ? 1.6 : 1 / 1.6, V.w / 2, V.h / 2); }
+  else if (a === 'me') { [BIGMAP.cx, BIGMAP.cz] = navPos(); drawBigMap(); }
+  else if (a === 'del') { navSet(null); drawBigMap(); }
+}
+function bigMapTap(px, py) {
+  const V = BIGMAP.view; if (!V) return;
+  if (NAV.tgt) { const [x, y] = V.P(NAV.tgt.x, NAV.tgt.z); if (Math.hypot(px - x, py - (y - 14)) < 22) { navSet(null); drawBigMap(); return; } }
+  const wx = BIGMAP.cx + (px - V.w / 2) / V.k, wz = BIGMAP.cz + (py - V.h / 2) / V.k;
+  if (wx < RADAR.x0 || wz < RADAR.z0 || wx > RADAR.x0 + RADAR.w || wz > RADAR.z0 + RADAR.h) return;
+  navSet(wx, wz); drawBigMap();
+}
+// Controller: L-Stick verschieben, RT/LT zoomen, A = Ziel in der Mitte setzen/löschen, B = schließen
+function bigMapPad(gp, pressed, dt) {
+  const V = BIGMAP.view; if (!V) return;
+  const ax = i => { const v = gp.axes[i] || 0; return Math.abs(v) < 0.18 ? 0 : v; };
+  const sx = ax(0) + ax(2), sy = ax(1) + ax(3);
+  if (sx || sy) { BIGMAP.cx += sx * dt * 500 / V.k; BIGMAP.cz += sy * dt * 500 / V.k; bigMapClamp(); }
+  const zt = (gp.buttons[7] ? gp.buttons[7].value : 0) - (gp.buttons[6] ? gp.buttons[6].value : 0);
+  if (Math.abs(zt) > 0.1) { BIGMAP.zoom *= Math.exp(zt * dt * 2.2); bigMapClamp(); }
+  if (pressed(0)) bigMapTap(V.w / 2, V.h / 2 + 0.01);
+  if (pressed(1) || pressed(9)) { toggleBigMap(false); return; }
+  if (sx || sy || Math.abs(zt) > 0.1) BIGMAP.padDraw = true;
 }
 function drawBigMap() {
-  const cv = BIGMAP.cv, img = RADAR.img, W = Math.max(320, Math.min(innerWidth * 0.96, 1600)), Hh = Math.max(240, innerHeight * 0.86);
-  const k = Math.min(W / RADAR.w, Hh / RADAR.h);   // Pixel pro Meter
-  const w = Math.round(RADAR.w * k), h = Math.round(RADAR.h * k);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const cv = BIGMAP.cv, img = RADAR.img, { W, Hh, fit } = bigMapBase();
+  if (cv.width !== W || cv.height !== Hh) { cv.width = W; cv.height = Hh; }
+  bigMapClamp();
+  const k = fit * BIGMAP.zoom, w = W, h = Hh, cx = BIGMAP.cx, cz = BIGMAP.cz;
+  const P = (x, z) => [(x - cx) * k + w / 2, (z - cz) * k + h / 2];
+  BIGMAP.view = { k, w, h, P };
   const g = cv.getContext('2d');
-  g.drawImage(img, 0, 0, w, h);
-  const P = (x, z) => [(x - RADAR.x0) * k, (z - RADAR.z0) * k];
+  g.fillStyle = '#0c100d'; g.fillRect(0, 0, w, h);
+  const [ox, oy] = P(RADAR.x0, RADAR.z0);
+  g.imageSmoothingEnabled = k < RADAR.ppm * 2;
+  g.drawImage(img, ox, oy, RADAR.w * k, RADAR.h * k);
+  // stark gezoomt: Straßen und Häuser scharf neu zeichnen (nur was im Bild ist)
+  const vx0 = cx - w / 2 / k, vx1 = cx + w / 2 / k, vz0 = cz - h / 2 / k, vz1 = cz + h / 2 / k;
+  if (k > RADAR.ppm * 0.9) {
+    g.fillStyle = 'rgb(150,140,105)';
+    for (const [x0, z0, x1, z1] of window.MAP_STREETS || []) if (x1 > vx0 && x0 < vx1 && z1 > vz0 && z0 < vz1) { const [a, b] = P(x0, z0); g.fillRect(a, b, (x1 - x0) * k + 0.5, (z1 - z0) * k + 0.5); }
+    for (const b of boxes) {
+      if (b.max.x < vx0 || b.min.x > vx1 || b.max.z < vz0 || b.min.z > vz1 || b.max.y < 0.5 || b.max.x - b.min.x > 100 && b.max.y > 10) continue;
+      const l = Math.min(1, b.max.y / 10), [a, c] = P(b.min.x, b.min.z);
+      g.fillStyle = `rgb(${120 + l * 90 | 0},${125 + l * 90 | 0},${118 + l * 80 | 0})`;
+      g.fillRect(a, c, Math.max(1, (b.max.x - b.min.x) * k), Math.max(1, (b.max.z - b.min.z) * k));
+    }
+  }
   g.textAlign = 'center';
   // Orte
-  g.font = '15px sans-serif';
+  const fs = Math.round(Math.max(13, Math.min(22, 10 + k * 2)));
+  g.font = fs + 'px sans-serif'; g.fillStyle = '#fff';
   for (const s of window.MAP_POIS || []) { const [x, y] = P(s.x, s.z); g.fillText(s.t, x, y + 5); }
   for (const s of window.GUN_SHOPS || []) { const [x, y] = P(s.x, s.z); g.fillText('🔫', x, y + 5); }
   for (const T of window.DRIFT_TRACKS || []) { const [x, y] = P(...T.start); g.fillText('🏁', x, y + 5); }
-  for (const c of window.MAP_JOBS || []) { const [x, y] = P(c.x, c.z); g.fillStyle = '#ffcc33'; g.font = 'bold 14px sans-serif'; g.fillText('$', x, y + 5); g.font = '15px sans-serif'; }
+  for (const c of window.MAP_JOBS || []) { const [x, y] = P(c.x, c.z); g.fillStyle = '#ffcc33'; g.font = 'bold 14px sans-serif'; g.fillText('$', x, y + 5); g.font = fs + 'px sans-serif'; }
   if (window.JOB_TGT) { const [x, y] = P(window.JOB_TGT.x, window.JOB_TGT.z); g.fillStyle = '#37c8ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath(); g.fill(); }
+  // Route + Ziel
+  if (NAV.tgt) {
+    if (NAV.route) {
+      g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (const [x, z] of NAV.route) g.lineTo(...P(x, z));
+      g.strokeStyle = 'rgba(0,0,0,.6)'; g.lineWidth = 8; g.stroke(); g.strokeStyle = '#37e07a'; g.lineWidth = 5; g.stroke();
+    }
+    const [x, y] = P(NAV.tgt.x, NAV.tgt.z); navPin(g, x, y, 1.2);
+  }
   // Spieler
   const mine = world.players[myId];
   g.font = 'bold 13px system-ui,sans-serif';
@@ -261,11 +501,21 @@ function drawBigMap() {
     if (!bot) { const nm = String(p.name || '?'); g.lineWidth = 3; g.strokeText(nm, x, y - 10); g.fillStyle = '#fff'; g.fillText(nm, x, y - 10); }
   }
   // ich: Pfeil in Blickrichtung
-  const mp = ride.v >= 0 ? ride.pos : me.pos, [mx, my] = P(mp.x, mp.z), yaw = me.yaw;
+  const [px, pz] = navPos(), [mx, my] = P(px, pz), yaw = me.yaw;
   g.save(); g.translate(mx, my); g.rotate(-yaw);
   g.fillStyle = '#ffcc33'; g.strokeStyle = '#000'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, -11); g.lineTo(-8, 8); g.lineTo(0, 4); g.lineTo(8, 8); g.closePath(); g.fill(); g.stroke();
   g.restore();
+  // Fadenkreuz in der Mitte (für den Controller)
+  if (typeof padRecent === 'function' && padRecent()) { g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2 - 10, h / 2); g.lineTo(w / 2 + 10, h / 2); g.moveTo(w / 2, h / 2 - 10); g.lineTo(w / 2, h / 2 + 10); g.stroke(); }
+  // Maßstab + Info
+  const mPer = 100 / k, nice = [5, 10, 20, 50, 100, 200, 500, 1000, 2000].find(v => v >= mPer) || 5000, bl = nice * k;
+  g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(w - bl - 22, h - 30, bl + 14, 22); g.fillStyle = '#fff'; g.fillRect(w - bl - 15, h - 15, bl, 3);
+  g.font = 'bold 12px system-ui,sans-serif'; g.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', w - bl / 2 - 15, h - 18);
+  if (BIGMAP.info) {
+    const d = NAV.tgt ? Math.hypot(NAV.tgt.x - px, NAV.tgt.z - pz) : 0;
+    BIGMAP.info.textContent = NAV.tgt ? `📍 Ziel: ${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(2) + ' km'} Luftlinie · ${NAV.hint}` : (TOUCH ? 'Tippe auf die Karte, um ein Ziel zu setzen' : 'Klicke auf die Karte, um ein Ziel zu setzen');
+  }
 }
 $('radar').style.pointerEvents = 'auto'; $('radar').style.cursor = 'pointer';
 $('radar').addEventListener('pointerdown', e => { e.stopPropagation(); setRadarSize(RADAR.size + 1); });   // antippen: Minikarte größer (3 Stufen, dann wieder klein)

@@ -170,11 +170,88 @@ function buildVeitsbronnMap() {
     return grp;
   };
 
+  /* --- Gärten + Straßenmöbel (assets/veitsbronn/g_i_j.json aus dem Kartenbau): pro Kachel InstancedMeshes, nur im Nahbereich --- */
+  const PM = (c, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o));
+  const G_ = {
+    box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 14), ico: new THREE.IcosahedronGeometry(0.5, 1),
+  };
+  const M_ = {
+    bush: PM(0x3f6b2a), bush2: PM(0x557a2c), hedge: pbr('grass', 1, { map: tintedTex('grass', 0x2f5a22), mat: { roughness: 1 } }), wood: PM(0x8a6440), woodD: PM(0x5e4128), metal: PM(0x3b3f44, { metalness: 0.5, roughness: 0.5 }),
+    soil: PM(0x4a3523), shedRoof: PM(0x4a4f55), black: PM(0x1d1f22), blue: PM(0x3a8fd0), water: PM(0x4fb3e0, { roughness: 0.1, metalness: 0.2 }), white: PM(0xe8e8e4), pave: PM(0x9a968e),
+    glass: PM(0x2a3640, { roughness: 0.15, metalness: 0.3 }), car: PM(0xffffff, { roughness: 0.35, metalness: 0.4 }), bin: PM(0xffffff, { roughness: 0.7 }), flower: PM(0xffffff, { roughness: 0.8 }),
+    yellow: PM(0xf2c200), sign: PM(0xffffff, { roughness: 0.6 }),
+  };
+  for (const m of Object.values(M_)) SHARED.add(m);
+  const tm = (x, y, z, sx, sy, sz, ry = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
+  const CAR_COLS = [0xd8d8d8, 0x1d1f24, 0x8a9096, 0x2b4f8a, 0x9c1f1f, 0xf0f0ee, 0x3d5a3a, 0x5a5f66].map(c => new THREE.Color(c));
+  const BIN_COLS = [0x55595e, 0x2f6fb8, 0x6b4a2a, 0xe0c020, 0x3a7a3a, 0x55595e].map(c => new THREE.Color(c));
+  const FLOWER_COLS = [0xd04060, 0xf0d040, 0xb060d0, 0xf08030, 0xffffff].map(c => new THREE.Color(c));
+  // Teile je Typ: [Geometrie, Material, lokale Matrix, Farbe (fn) ]
+  const PARTS = {
+    0: [[G_.ico, M_.bush, tm(0, 0.55, 0, 1.6, 1.2, 1.6)]],
+    3: [[G_.box, M_.soil, tm(0, 0.1, 0, 2.4, 0.2, 1.0)], [G_.ico, M_.flower, tm(-0.6, 0.3, 0, 0.5, 0.35, 0.5), 'flower'], [G_.ico, M_.flower, tm(0.1, 0.3, 0.1, 0.5, 0.35, 0.5), 'flower2'], [G_.ico, M_.flower, tm(0.7, 0.3, -0.1, 0.5, 0.35, 0.5), 'flower']],
+    4: [[G_.box, M_.wood, tm(0, 1.0, 0, 2.6, 2.0, 2.2)], [G_.box, M_.shedRoof, tm(0, 2.08, 0, 3.0, 0.16, 2.6)], [G_.box, M_.woodD, tm(1.31, 0.9, 0, 0.04, 1.8, 0.9)]],
+    5: [[G_.cyl, M_.black, tm(0, 0.85, 0, 3.4, 0.05, 3.4)], [G_.cyl, M_.blue, tm(0, 0.83, 0, 3.8, 0.08, 3.8)], ...[[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => [G_.box, M_.metal, tm(a * 1.3, 0.42, b * 1.3, 0.06, 0.84, 0.06)])],
+    6: [[G_.box, M_.white, tm(0, 0.35, 0, 4.4, 0.7, 2.8)], [G_.box, M_.water, tm(0, 0.66, 0, 4.0, 0.08, 2.4)]],
+    7: [[G_.box, M_.pave, tm(0, 0.04, 0, 3.4, 0.08, 3.0)], [G_.cyl, M_.white, tm(0, 0.72, 0, 1.0, 0.05, 1.0)], [G_.cyl, M_.metal, tm(0, 0.36, 0, 0.06, 0.72, 0.06)],
+        ...[[0.9, 0], [-0.9, 0], [0, 0.9], [0, -0.9]].map(([a, b]) => [G_.box, M_.woodD, tm(a, 0.25, b, 0.45, 0.5, 0.45)])],
+    8: [[G_.box, M_.car, tm(0, 0.55, 0, 4.3, 0.75, 1.8), 'car'], [G_.box, M_.glass, tm(-0.2, 1.17, 0, 2.3, 0.55, 1.6)], ...[[1.4, 0.85], [-1.4, 0.85], [1.4, -0.85], [-1.4, -0.85]].map(([a, b]) => [G_.cyl, M_.black, new THREE.Matrix4().compose(new THREE.Vector3(a, 0.32, b), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(0.64, 0.22, 0.64))])],
+    9: [[G_.box, M_.bin, tm(0, 0.5, 0, 0.6, 1.0, 0.7), 'bin']],
+    10: [[G_.box, M_.metal, tm(0, 0.5, 0, 0.08, 1.0, 0.08)], [G_.box, M_.yellow, tm(0, 1.1, 0, 0.35, 0.4, 0.3)]],
+    11: [[G_.box, M_.wood, tm(0, 0.45, 0, 0.45, 0.06, 1.8)], [G_.box, M_.wood, tm(-0.2, 0.75, 0, 0.06, 0.4, 1.8)], [G_.box, M_.metal, tm(0, 0.22, 0.75, 0.45, 0.44, 0.06)], [G_.box, M_.metal, tm(0, 0.22, -0.75, 0.45, 0.44, 0.06)]],
+    12: [[G_.box, M_.glass, tm(-0.7, 1.2, 0, 0.05, 2.2, 3.4)], [G_.box, M_.metal, tm(0, 2.35, 0, 1.6, 0.1, 3.6)], [G_.box, M_.wood, tm(-0.4, 0.45, 0, 0.4, 0.06, 2.2)],
+         [G_.box, M_.metal, tm(0.6, 1.3, 2.1, 0.06, 2.6, 0.06)], [G_.cyl, M_.yellow, new THREE.Matrix4().compose(new THREE.Vector3(0.6, 2.55, 2.1), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(0.55, 0.05, 0.55))]],
+    13: [[G_.box, M_.metal, tm(0, 1.1, 0, 0.07, 2.2, 0.07)], [G_.cyl, M_.sign, new THREE.Matrix4().compose(new THREE.Vector3(0.05, 2.1, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 2)), new THREE.Vector3(0.65, 0.03, 0.65)), 'stop']],
+    14: [[G_.box, M_.metal, tm(0, 1.3, 0, 0.07, 2.6, 0.07)], [G_.box, M_.sign, tm(0, 2.5, 0.5, 0.04, 0.22, 1.0), 'street']],
+  };
+  const LEAFG = LEAF_CROWNS[0];
+  const propSets = async key => {
+    let d; try { d = await (await fetch(`assets/veitsbronn/g_${key}.json?v=20261214-200711`)).json(); } catch (e) { return new THREE.Group(); }
+    const grp = new THREE.Group(), byPart = new Map(), m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), col = new THREE.Color();
+    const add = (geo, mat, mtx, color) => { const k = geo.uuid + mat.uuid; let a = byPart.get(k); if (!a) byPart.set(k, a = { geo, mat, list: [] }); a.list.push([mtx, color]); };
+    for (const [t, xi, zi, yi, si] of d.p) {
+      const x = xi / 10, z = zi / 10, yaw = yi / 100, s = si / 100, y = H(x, z);
+      base.compose(new THREE.Vector3(x, y - 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(s, s, s));
+      if (t === 1 || t === 2) {   // Gartenbaum (Laubbaum klein) / kleine Fichte
+        const sc = new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.1, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)), new THREE.Vector3(s, s * (t === 1 ? 1.25 : 1.6), s));
+        if (t === 1) { add(LEAF_TRUNK, treeTrunkMat, sc.clone()); add(LEAFG, leafMat2, sc.clone()); } else { add(conTrunk, treeTrunkMat, sc.clone()); add(conCrown, treeLeafMat, sc.clone()); }
+        continue;
+      }
+      const parts = PARTS[t]; if (!parts) continue;
+      const bs = (t === 9) ? new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.05, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -yaw, 0)), new THREE.Vector3(1, 1, 1)) : base;
+      const h = (xi * 31 + zi * 17) >>> 0;
+      for (const [geo, mat, lm, cf] of parts) {
+        let c = null;
+        if (cf === 'car') c = CAR_COLS[h % CAR_COLS.length]; else if (cf === 'bin') c = BIN_COLS[si % 10 % BIN_COLS.length];
+        else if (cf === 'flower') c = FLOWER_COLS[h % 5]; else if (cf === 'flower2') c = FLOWER_COLS[(h >> 3) % 5];
+        else if (cf === 'stop') c = col.set(0xc8202a).clone(); else if (cf === 'street') c = col.set(0xf2f2f0).clone();
+        add(geo, mat, m4.multiplyMatrices(bs, lm).clone(), c);
+      }
+    }
+    const SEG = { 0: [M_.hedge, 1.25, 0.7], 1: [M_.wood, 0.95, 0.06], 2: [M_.metal, 0.9, 0.03] };
+    for (const [t, ax, az, bx, bz] of d.s) {
+      const x0 = ax / 10, z0 = az / 10, x1 = bx / 10, z1 = bz / 10, L = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(z1 - z0, x1 - x0), [mat, hgt, th] = SEG[t];
+      const n = Math.max(1, Math.round(L / 2));   // in 2-m-Stücke teilen → folgt dem Gelände
+      for (let k = 0; k < n; k++) {
+        const xa = x0 + (x1 - x0) * (k + 0.5) / n, za = z0 + (z1 - z0) * (k + 0.5) / n, y = H(xa, za);
+        add(G_.box, mat, tm(xa, y + hgt / 2 - 0.1, za, L / n + 0.05, hgt + 0.2, th, -yaw));
+        if (t === 1 && k % 1 === 0) add(G_.box, M_.woodD, tm(x0 + (x1 - x0) * k / n, y + 0.6, z0 + (z1 - z0) * k / n, 0.12, 1.3, 0.12, -yaw));
+      }
+    }
+    for (const { geo, mat, list } of byPart.values()) {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      list.forEach(([mm, c], i) => { im.setMatrixAt(i, mm); if (c) im.setColorAt(i, c); });
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+      im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; grp.add(im);
+    }
+    return grp;
+  };
+
   /* --- Kachel-Streaming: nah (2 m Gelände, 2048er Luftbild) im Umkreis, fern (8 m, 512er) bis in den Dunst --- */
   const loader = new THREE.GLTFLoader();
   if (THREE.DRACOLoader) { const dr = new THREE.DRACOLoader(); dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/'); loader.setDRACOLoader(dr); }
   // fern: nur im Umkreis FAR_IN laden (große Karte, wenig RAM), ab FAR_OUT wieder freigeben
-  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 820, FAR_IN = 1500, FAR_OUT = 2100;
+  const NEAR_IN = 330, NEAR_OUT = 520, TREE_IN = 400, TREE_OUT = 540, FAR_D = 820, FAR_IN = 1500, FAR_OUT = 2100, PROPS_IN = 220, PROPS_OUT = 330;
   const tiles = [];
   for (const key of D.act) { const [i, j] = key.split('_').map(Number); tiles.push({ key, x0: BX0 + i * T, z0: BZ0 + j * T, near: null, far: null, trees: null, busy: false, farBusy: false }); }
   const dist = (t, x, z) => Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - T), Math.max(t.z0 - z, 0, z - t.z0 - T));
@@ -183,7 +260,7 @@ function buildVeitsbronnMap() {
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261214-191600`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261214-200711`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');
@@ -202,6 +279,10 @@ function buildVeitsbronnMap() {
       if (d < TREE_IN && !t.trees) { t.trees = treeSets(t.key) || new THREE.Group(); scene.add(t.trees); }
       if (d > TREE_OUT && t.trees) { scene.remove(t.trees); t.trees.traverse(c => { if (c.isInstancedMesh) c.dispose && c.dispose(); }); t.trees = null; }
       if (t.trees) for (const c of t.trees.children) c.castShadow = d < 120;
+      // Gärten/Straßenmöbel: nur nah (geteilte Geometrien → nur die Instanzen freigeben)
+      if (d < PROPS_IN && !t.props && !t.propsBusy) { t.propsBusy = true; propSets(t.key).then(g => { t.propsBusy = false; const [qx, qz] = pos(); if (dist(t, qx, qz) > PROPS_OUT) { g.children.forEach(c => c.dispose && c.dispose()); return; } t.props = g; scene.add(g); }); }
+      if (d > PROPS_OUT && t.props) { scene.remove(t.props); t.props.children.forEach(c => c.dispose && c.dispose()); t.props = null; }
+      if (t.props) for (const c of t.props.children) c.castShadow = d < 90;
       if (t.far) t.far.visible = !t.near && d < FAR_D;
     }
     const want = order.filter(([d]) => d < FAR_IN), got = want.filter(([, t]) => t.far).length;
