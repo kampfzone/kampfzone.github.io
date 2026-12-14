@@ -163,7 +163,7 @@
 
   /* ---------- Einbinden ---------- */
   // gleichmäßig senden (30×/s), egal wie ruckelig die Bilder kommen; bleibt das Spiel >300 ms hängen → 0
-  const MIN_F = 12;
+  const MIN_F = 7;   // knapp über der Arduino-Schwelle; Stärke regelt das Arduino über die Einschaltdauer
   setInterval(() => { if (!S.port) return; send(performance.now() - (S.lastTick || 0) > 300 ? 0 : S.out); }, 33);
   const _pg = window.pollGamepad;
   window.pollGamepad = dt => { if (_pg) _pg(dt); try { tick(dt); } catch (e) {} };
