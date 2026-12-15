@@ -8,7 +8,7 @@
 const TRK_PAINTS = [0xc8102e, 0x1f5fe0, 0xf2f2ee, 0x1c7a3a, 0xff8a00, 0x2b2b30];
 const TRK_DARK = new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.75, metalness: 0.3 });
 const TRK_CHROME = new THREE.MeshStandardMaterial({ color: 0xd6d9de, roughness: 0.2, metalness: 0.95 });
-const TRK_GLASS = new THREE.MeshStandardMaterial({ color: 0x1a2630, roughness: 0.05, metalness: 0.6 });
+const TRK_GLASS = new THREE.MeshStandardMaterial({ color: 0x6f8796, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
 const TRK_TIRE = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.92 });
 const TRK_RIM = new THREE.MeshStandardMaterial({ color: 0xbfc3c8, roughness: 0.35, metalness: 0.8 });
 const TRK_LAMP = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.6, roughness: 0.2 });
@@ -33,7 +33,7 @@ function makeTruck(i) {
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
   const P = [
     B(6.6, 0.32, 1.0, TRK_DARK, -0.35, 0.95, 0),                       // Rahmen
-    B(1.95, 2.55, 2.45, paint, 1.95, 2.38, 0),                          // Fahrerhaus
+    B(1.95, 1.4, 2.45, paint, 1.95, 1.8, 0), B(1.95, 0.2, 2.45, paint, 1.95, 3.55, 0), B(0.1, 0.95, 2.45, paint, 0.98, 2.97, 0),   // Fahrerhaus (oben offen für die Scheiben)
     B(1.5, 0.55, 2.35, paint, 1.62, 3.9, 0),                            // Dachspoiler
     B(0.06, 1.0, 2.2, TRK_GLASS, 2.94, 2.95, 0, 0, 0, 0.08),            // Frontscheibe
     B(0.05, 0.85, 1.5, TRK_DARK, 2.94, 1.75, 0),                        // Kühlergrill
@@ -47,13 +47,28 @@ function makeTruck(i) {
   ];
   for (const s of [-1, 1]) P.push(
     B(0.05, 0.22, 0.5, TRK_LAMP, 2.99, 1.2, s * 0.85),                  // Scheinwerfer
-    B(0.9, 0.75, 0.03, TRK_GLASS, 2.35, 3.0, s * 1.235),                // Seitenfenster
+    B(0.95, 0.9, 0.03, TRK_GLASS, 2.35, 2.97, s * 1.215), B(0.9, 0.95, 0.06, paint, 1.4, 2.97, s * 1.2), B(0.1, 0.95, 0.12, paint, 2.88, 2.97, s * 1.17),   // Seitenfenster, Seitenwand hinten, A-Säule
     B(0.07, 0.55, 0.16, TRK_DARK, 2.75, 2.95, s * 1.5), B(0.6, 0.04, 0.04, TRK_DARK, 2.55, 3.15, s * 1.38),   // Spiegel
     B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.78, s * 1.12), B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.42, s * 1.12),   // Trittstufen
     B(1.3, 0.12, 0.45, TRK_DARK, 1.9, 1.12, s * 1.03),                  // Kotflügel vorne
     { geo: new THREE.CylinderGeometry(0.33, 0.33, 1.25, 16), mat: TRK_CHROME, p: [0.0, 0.75, s * 0.92], r: [0, 0, Math.PI / 2] },   // Tanks
     B(0.05, 0.14, 0.32, TRK_TAIL, -4.3, 1.05, s * 1.0));
+  // Innenraum (Ego-Ansicht): Armaturenbrett, Sitze, Rückwand, Dachhimmel; Wände von innen sichtbar
+  paint.side = THREE.DoubleSide;
+  const IN = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.8 }), SEAT = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.9 });
+  P.push(B(0.45, 0.4, 2.3, IN, 2.68, 2.3, 0), B(0.25, 0.05, 2.3, TRK_DARK, 2.5, 2.5, 0),               // Armaturenbrett
+    B(0.04, 0.16, 0.45, TRK_LAMP, 2.46, 2.56, -0.6),                                                   // Tacho-Display
+    B(0.05, 2.3, 2.35, IN, 1.0, 2.4, 0), B(1.8, 0.05, 2.35, IN, 1.95, 3.6, 0), B(1.9, 0.06, 2.35, IN, 1.95, 1.5, 0),
+    B(0.6, 0.15, 0.6, SEAT, 1.75, 1.85, -0.6), B(0.15, 0.8, 0.6, SEAT, 1.42, 2.3, -0.6), B(0.6, 0.15, 0.6, SEAT, 1.75, 1.85, 0.6), B(0.15, 0.8, 0.6, SEAT, 1.42, 2.3, 0.6));
   const bodyG = partsToGroup(P, true); root.add(bodyG);
+  // Lenkrad (dreht sich mit, company.js)
+  const swheel = new THREE.Group(); swheel.position.set(2.3, 2.5, -0.6); swheel.rotation.z = 0.55;
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 8, 28), TRK_DARK); ring.rotation.y = Math.PI / 2; swheel.add(ring);
+  const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.46), TRK_DARK); swheel.add(spoke);
+  const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.04), TRK_DARK); spoke2.position.y = -0.11; swheel.add(spoke2);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), TRK_DARK); col.rotation.z = Math.PI / 2; col.position.x = 0.25; swheel.add(col);
+  const swSpin = new THREE.Group(); swSpin.add(ring, spoke, spoke2); swheel.add(swSpin);
+  root.add(swheel);
   const spinners = [], fronts = [];
   for (const [wx, dual] of [[1.9, false], [-1.9, true], [-3.2, true]]) for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.position.set(wx, TRK_WHEEL_R, s * (dual ? 0.92 : 1.05)); root.add(pivot);
@@ -62,7 +77,7 @@ function makeTruck(i) {
   }
   scene.add(root);
   const dummy = new THREE.Group();
-  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
+  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, swSpin, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
 }
 
 /* ---------- Depots: Firmen, bei denen Fracht abgeholt / abgeliefert wird ----------
@@ -140,4 +155,35 @@ window.TRUCK_DEPOTS = [];
     const x = hq.x + hq.dx * (10 + k * 9), z = hq.z + hq.dz * (10 + k * 9);
     MAP_VEHICLES.push({ x, z, y: groundH(x, z) + 0.3, yaw: hq.yaw, kind: 'car', ctype: 'truck' });
   }
+})();
+
+/* ---------- Ego-Perspektive (Auto + LKW, Taste C) + Lenk-Einstellungen in den Optionen (für alle Karten) ---------- */
+(function () {
+  const EGO_KEY = 'kz_ego';
+  let pref = {}; try { pref = JSON.parse(localStorage.getItem(EGO_KEY) || '{}'); } catch (e) {}
+  const kindOf = () => ride.ctype === 'truck' ? 'truck' : 'car';
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyC' || e.repeat || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
+    if (typeof ride === 'undefined' || ride.v < 0 || ride.kind !== 'car') return;
+    ride.ego = !ride.ego; pref[kindOf()] = ride.ego; try { localStorage.setItem(EGO_KEY, JSON.stringify(pref)); } catch (err) {}
+    showMsg(ride.ego ? '👁️ Ego-Ansicht (C = zurück)' : '🎥 Ansicht von hinten (C = Ego)');
+  });
+  // beim Einsteigen die zuletzt gewählte Ansicht übernehmen
+  addEventListener('load', () => {
+    const sr = window.startRide; if (!sr) return;
+    window.startRide = startRide = function (i) { const r = sr.apply(this, arguments); if (ride.v === i && ride.kind === 'car') ride.ego = !!pref[kindOf()]; return r; };
+    // Optionen: Lenkgeschwindigkeit + max. Lenkwinkel, Auto und LKW getrennt
+    const btn = document.getElementById('btnGear'); if (!btn || !window.STEER) return;
+    const box = document.createElement('div'); box.style.cssText = 'margin:8px 0;padding:8px 10px;border:1px solid #2c4a60;border-radius:8px;font-size:13px;color:#dfe9f2';
+    const row = (k, f, lab, min, max) => `<label style="display:flex;align-items:center;gap:8px;margin:4px 0"><span style="flex:0 0 150px">${lab}</span>
+      <input type="range" min="${min}" max="${max}" step="0.05" value="${STEER[k][f]}" data-k="${k}" data-f="${f}" style="flex:1"><b data-v="${k}${f}" style="width:42px;text-align:right">${Math.round(STEER[k][f] * 100)}%</b></label>`;
+    box.innerHTML = `<b>🛞 Lenkung</b> <span style="color:#8fb3cc">(Tastatur/Controller; Lenkrad bleibt 1:1)</span>
+      ${row('car', 'spd', '🚗 Auto: Einlenk-Tempo', 0.3, 2.5)}${row('car', 'max', '🚗 Auto: Lenkwinkel', 0.5, 1.3)}
+      ${row('truck', 'spd', '🚛 LKW: Einlenk-Tempo', 0.3, 2.5)}${row('truck', 'max', '🚛 LKW: Lenkwinkel', 0.5, 1.3)}
+      <div style="color:#8fb3cc;margin-top:4px">Im Auto/LKW: <b>C</b> = Ego-Ansicht an/aus</div>`;
+    box.addEventListener('input', e => { const t = e.target; if (!t.dataset.k) return; STEER[t.dataset.k][t.dataset.f] = +t.value; box.querySelector(`[data-v="${t.dataset.k}${t.dataset.f}"]`).textContent = Math.round(t.value * 100) + '%'; saveSteer();
+      if (ride.v >= 0 && ride.kind === 'car' && ride.carK) ride.carK.maxSteer = carParams(ride.ctype).maxSteer; });
+    for (const ev of ['keydown', 'keyup']) box.addEventListener(ev, e => e.stopPropagation());
+    btn.after(box);
+  });
 })();

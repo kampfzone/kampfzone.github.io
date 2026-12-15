@@ -814,6 +814,7 @@ function carParams(type) {
   K.muR *= tr.muR; K.muF *= tr.muF;
   K.h -= 0.05 * T.susp; K.Iz *= 1 - 0.05 * T.susp;
   K.maxSteer += 0.09 * T.steer;
+  K.maxSteer *= steerCfg(type).max;   // Optionen: max. Lenkwinkel (Auto/LKW getrennt)
   K.brake *= 1 + 0.18 * T.brake; K.absD = 1.3 * T.brake;   // Bremsen-Tuning: stärkere Beläge + ABS (zusätzliche Verzögerung)
   return K;
 }
@@ -1219,7 +1220,7 @@ function updateRide(dt) {
     me.yaw += d * Math.min(1, dt * (isCar ? 3.5 : 2.5)); me.pitch += ((isCar ? -0.2 : -0.15) - me.pitch) * Math.min(1, dt * 2);
   }
   // Zielen (Schießen / Rechtsklick) = Ego-Ansicht mit der Waffe direkt neben dir, sonst Ansicht von hinten
-  ride.fp = (ride.fp || 0) + ((aiming ? 1 : 0) - (ride.fp || 0)) * Math.min(1, dt * 11);
+  ride.fp = (ride.fp || 0) + ((aiming || (ride.ego && isCar) ? 1 : 0) - (ride.fp || 0)) * Math.min(1, dt * 11);
   const fpK = ride.fp * ride.fp * (3 - 2 * ride.fp);
   const gus = ride.ctype === 'gustav';
   const target = new THREE.Vector3(ride.pos.x, ride.pos.y + (gus ? 11 : K.camH) - (ride.land || 0) * 0.3 + (ride.wh || 0) * 0.5, ride.pos.z);
@@ -1759,6 +1760,10 @@ const pacejka = (alpha, Fz, mu, B) => -mu * Fz * Math.sin(CARP.C * Math.atan(B *
    Gänge: -1 = R, 0 = N, 1…6. Drehzahl = Raddrehzahl × Übersetzung; Begrenzer; zu hoher Gang = wenig Zug; kurz kein Antrieb beim Schalten. */
 const GBX = (() => { let s = null; try { s = JSON.parse(localStorage.getItem('kz_gear') || 'null'); } catch (e) {} return { mode: (s && s.mode) || 0 }; })();
 const saveGbx = () => { try { localStorage.setItem('kz_gear', JSON.stringify({ mode: GBX.mode })); } catch (e) {} };
+// Lenk-Einstellungen (Optionen): spd = wie schnell die Räder Tastatur/Controller folgen, max = max. Lenkwinkel; Auto und LKW getrennt
+const STEER = (() => { let s = null; try { s = JSON.parse(localStorage.getItem('kz_steer') || 'null'); } catch (e) {} const d = { car: { spd: 1, max: 1 }, truck: { spd: 1, max: 1 } }; if (s) for (const k in d) Object.assign(d[k], s[k] || {}); return d; })();
+window.STEER = STEER; window.saveSteer = () => { try { localStorage.setItem('kz_steer', JSON.stringify(STEER)); } catch (e) {} };
+function steerCfg(type) { return type === 'truck' ? STEER.truck : STEER.car; }
 const GEAR_R = [0.3, 0.45, 0.6, 0.74, 0.87, 1], RPM_IDLE = 900, RPM_MAX = 7200;
 const gbxActive = () => GBX.mode > 0 && ride.v >= 0 && ride.kind === 'car';
 const gearName = g => g < 0 ? 'R' : g === 0 ? 'N' : String(g);
@@ -1794,7 +1799,7 @@ function carDrive(dt, thr, steerIn, hand, analog) {
   const ffbWheel = analog && window.KZ_FFB && KZ_FFB.S.port;
   let ffbSat = 0;   // Rückstellmoment der Vorderräder (für Force Feedback, ffb.js)
   if (analog) steerIn = Math.sign(steerIn) * Math.pow(Math.abs(steerIn), 0.7);   // Lenkrad: kleine Ausschläge wirken schon spürbar
-  ride.steerS += (steerIn - ride.steerS) * Math.min(1, (analog ? 20 : 7) * dt);
+  ride.steerS += (steerIn - ride.steerS) * Math.min(1, (analog ? 20 : 7 * steerCfg(ride.ctype).spd) * dt);
   for (let k = 0; k < N; k++) {
     const au = Math.max(Math.abs(u), 2.5), sgn = u < -0.5 ? -1 : 1;
     // Lenkwinkel: Fahrer + Selbstausrichtung (Nachlauf) zur Fahrtrichtung der Vorderachse

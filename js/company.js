@@ -16,7 +16,7 @@
   CAR_TYPES.truck = { name: 'Sattelzug', info: 'schwer, max. 90 km/h – Q = Auflieger an-/abkuppeln · P = Spedition',
     p: { m: 8000, a: 1.9, b: 1.9, h: 1.1, Iz: 32000, muF: 0.95, muR: 1.02, BF: 7, BR: 8, P: 300000, Fmax: 24000, drag: 3.6, roll: 900,
       brake: 0.55, maxSteer: 0.5, steerFade: 16, spinCap: 0.5, assist: 2, mw: 420, rev: 25, pull: 3, tc: 0.6 } };
-  VK.truck = Object.assign({}, VK.car, { name: 'LKW', back: -2.0, up: 0, r: 1.6, h: 3.6, camD: 14, camH: 4.6, eyeUp: 2.62, eyeF: 0.2, eyeSide: -0.6,
+  VK.truck = Object.assign({}, VK.car, { name: 'LKW', back: -1.55, up: 0, r: 1.6, h: 3.6, camD: 14, camH: 4.6, eyeUp: 2.7, eyeF: 0, eyeSide: -0.6,
     exitSide: 2.6, exitBack: 5.2, enter: 4.8, farDraw: 260 });
   const isTruckV = v => v && v.kind === 'car' && v.ctype === 'truck';
   const inTruck = () => ride.v >= 0 && isTruckV(vehicles[ride.v]);
@@ -515,7 +515,8 @@
   (function loop() {
     requestAnimationFrame(loop);
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-    try { trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = false; } hudTick(); }
+    try { for (const v of vehicles) if (v.mesh.swSpin) v.mesh.swSpin.rotation.x = v.i === ride.v ? -(ride.steerS || 0) * 2.4 : 0;   // Lenkrad dreht mit
+      trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = false; } hudTick(); }
     catch (e) { if (!loop.err) { loop.err = 1; console.error('Spedition:', e); } }
   })();
   window.KZ_TRUCK = { CO, TR, MKT, get job() { return JOB; }, genOffers, acceptJob, couplePress, depots: DEP };
