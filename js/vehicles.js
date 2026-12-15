@@ -825,6 +825,7 @@ const vehicles = MAP_VEHICLES.map((v, i) => {
   // Autotyp: an Drift-Strecken Drift-Autos, sonst abwechselnd Drift / Rennwagen / Muscle-Car (für alle Spieler gleich)
   const ctype = kind === 'car' ? (v.ctype || ['drift', 'race', 'muscle'][i % 3]) : kind === 'plane' || kind === 'tank' ? (v.ctype || null) : null;
   const m = kind === 'tank' ? (ctype === 'gustav' ? makeGustav(v) : makeTank()) : kind === 'heli' ? makeHeli() : kind === 'plane' ? (ctype === 'jet' ? makeJet(i, v.jt) : makePlane(i)) : kind !== 'car' ? makeMoped(MOPED_PAINTS[i % MOPED_PAINTS.length])
+    : ctype === 'truck' && window.makeTruck ? makeTruck(i)   // Spedition (truck.js)
     : ctype === 'f1' ? makeF1(F1_PAINTS[i % 4])
     : ctype === 'race' ? makeCar(RACE_PAINTS[i % 4], SILVER_RIM, 'race')
     : ctype === 'muscle' ? makeCar(MUSCLE_PAINTS[i % 4], CAR_BLACK, 'muscle')
@@ -1085,7 +1086,7 @@ function updateRide(dt) {
   if (touchIn.my) thr = -touchIn.my;
   if (touchIn.mx) steer = -touchIn.mx;
   // Gas / Bremse / Rückwärts
-  const K = VK[ride.kind || 'moped'], isCar = ride.kind === 'car', isTank = ride.kind === 'tank', isMop = !ride.kind || ride.kind === 'moped';
+  const K = (ride.ctype === 'truck' && VK.truck) || VK[ride.kind || 'moped'], isCar = ride.kind === 'car', isTank = ride.kind === 'tank', isMop = !ride.kind || ride.kind === 'moped';
   if (isCar) carDrive(dt, thr, steer, !!keys.Handbrake,!!(touchIn.mx || touchIn.my));   // Auto: Drift-Physik (wie in Drift-Welt)
   else {
     const GU = isTank && ride.ctype === 'gustav', kAcc = GU ? 7 : K.acc, kTop = GU ? 41 : K.top, kMax = GU ? 140 / 3.6 : K.max;   // Schwerer Gustav: bis 140 km/h
@@ -1653,7 +1654,12 @@ function planeRide(dt) {
   moveBody(ride, ride.vel.x * dt, vy * dt, ride.vel.z * dt);
   // Kartenrand: wenden statt hinausfliegen
   const XMIN = -430, XMAX = 1750, ZM = 430, ZMAX = WELT_ZS - 10;
-  if (ride.pos.x < XMIN || ride.pos.x > XMAX || ride.pos.z < -ZM || ride.pos.z > ZMAX) {
+  if (window.veitsActive) {   // Karte Veitsbronn (groß): Rand = Ende der aktiven Kacheln
+    if (!veitsActive(ride.pos.x, ride.pos.z)) {
+      ride.pos.x -= ride.vel.x * dt * 1.5; ride.pos.z -= ride.vel.z * dt * 1.5;
+      if (!onG) { ride.yaw += Math.PI * dt * 0.9; if (!ride.edgeMsg || performance.now() - ride.edgeMsg > 3000) { ride.edgeMsg = performance.now(); showMsg('Kartenrand – bitte umkehren'); } }
+    }
+  } else if (ride.pos.x < XMIN || ride.pos.x > XMAX || ride.pos.z < -ZM || ride.pos.z > ZMAX) {
     ride.pos.x = Math.max(XMIN, Math.min(XMAX, ride.pos.x)); ride.pos.z = Math.max(-ZM, Math.min(ZMAX, ride.pos.z));
     if (!onG) { ride.yaw += Math.PI * dt * 0.9; if (!ride.edgeMsg || performance.now() - ride.edgeMsg > 3000) { ride.edgeMsg = performance.now(); showMsg('Kartenrand – bitte umkehren'); } }
   }

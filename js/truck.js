@@ -1,0 +1,143 @@
+'use strict';
+/* ======================= Spedition, Teil 1: LKW-Modell + Depots (wird VOR vehicles.js geladen) =======================
+   Eigenes Design: Frontlenker-Sattelzugmaschine (keine Vorbilder/Marken). Fährt mit der Auto-Physik (vehicles.js, ctype 'truck'),
+   also auch mit manueller Schaltung und FFB-Lenkrad. Depots (Firmen auf der Karte) werden hier festgelegt, damit die
+   LKW als normale Fahrzeuge in MAP_VEHICLES stehen (für alle Spieler gleich). Teil 2 (Auflieger, Frachtmarkt, Firma): company.js */
+
+/* ---------- Materialien ---------- */
+const TRK_PAINTS = [0xc8102e, 0x1f5fe0, 0xf2f2ee, 0x1c7a3a, 0xff8a00, 0x2b2b30];
+const TRK_DARK = new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.75, metalness: 0.3 });
+const TRK_CHROME = new THREE.MeshStandardMaterial({ color: 0xd6d9de, roughness: 0.2, metalness: 0.95 });
+const TRK_GLASS = new THREE.MeshStandardMaterial({ color: 0x1a2630, roughness: 0.05, metalness: 0.6 });
+const TRK_TIRE = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.92 });
+const TRK_RIM = new THREE.MeshStandardMaterial({ color: 0xbfc3c8, roughness: 0.35, metalness: 0.8 });
+const TRK_LAMP = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.6, roughness: 0.2 });
+const TRK_TAIL = new THREE.MeshStandardMaterial({ color: 0xb0101a, emissive: 0x900010, emissiveIntensity: 0.5, roughness: 0.3 });
+const TRK_ORANGE = new THREE.MeshStandardMaterial({ color: 0xff9a00, emissive: 0x803000, emissiveIntensity: 0.4, roughness: 0.4 });
+const TRK_WHEEL_R = 0.52;
+
+// Rad (Reifen + Felge) als Gruppe, dreht um z
+function trkWheel(dual) {
+  const w = dual ? 0.62 : 0.34, parts = [
+    { geo: new THREE.CylinderGeometry(TRK_WHEEL_R, TRK_WHEEL_R, w, 22), mat: TRK_TIRE, p: [0, 0, 0], r: [Math.PI / 2, 0, 0] },
+    { geo: new THREE.CylinderGeometry(0.32, 0.32, w + 0.02, 16), mat: TRK_RIM, p: [0, 0, 0], r: [Math.PI / 2, 0, 0] },
+    { geo: new THREE.CylinderGeometry(0.12, 0.12, w + 0.06, 10), mat: TRK_DARK, p: [0, 0, 0], r: [Math.PI / 2, 0, 0] },
+  ];
+  for (let k = 0; k < 4; k++) parts.push(B(0.06, 0.5, w + 0.03, TRK_RIM, 0, 0, 0, 0, 0, k / 4 * Math.PI));
+  return partsToGroup(parts, true);
+}
+
+/* ---------- Sattelzugmaschine: vorne = +x, Ursprung = Mitte zwischen den Achsen am Boden ---------- */
+function makeTruck(i) {
+  const paint = new THREE.MeshStandardMaterial({ color: TRK_PAINTS[i % TRK_PAINTS.length], roughness: 0.35, metalness: 0.35 });
+  const root = new THREE.Group(); root.rotation.order = 'YXZ';
+  const P = [
+    B(6.6, 0.32, 1.0, TRK_DARK, -0.35, 0.95, 0),                       // Rahmen
+    B(1.95, 2.55, 2.45, paint, 1.95, 2.38, 0),                          // Fahrerhaus
+    B(1.5, 0.55, 2.35, paint, 1.62, 3.9, 0),                            // Dachspoiler
+    B(0.06, 1.0, 2.2, TRK_GLASS, 2.94, 2.95, 0, 0, 0, 0.08),            // Frontscheibe
+    B(0.05, 0.85, 1.5, TRK_DARK, 2.94, 1.75, 0),                        // Kühlergrill
+    B(0.3, 0.5, 2.5, TRK_DARK, 2.96, 1.0, 0),                           // Stoßstange
+    B(1.0, 0.13, 1.25, TRK_DARK, -2.2, 1.2, 0),                         // Sattelkupplung
+    B(0.12, 0.9, 2.2, TRK_DARK, 0.72, 2.0, 0),                          // Rückwand-Abdeckung
+    B(0.9, 0.06, 2.5, TRK_DARK, -2.55, 1.28, 0), B(0.9, 0.06, 2.5, TRK_DARK, -3.85, 1.28, 0),   // Kotflügel hinten
+    B(0.12, 0.35, 2.3, TRK_DARK, -4.25, 0.95, 0),                       // Unterfahrschutz
+    { geo: new THREE.CylinderGeometry(0.09, 0.09, 1.7, 10), mat: TRK_CHROME, p: [0.82, 3.05, 1.0], r: [0, 0, 0] },   // Auspuff
+    B(0.4, 0.12, 0.8, TRK_ORANGE, 1.9, 4.2, 0),                         // Rundumleuchte-Balken
+  ];
+  for (const s of [-1, 1]) P.push(
+    B(0.05, 0.22, 0.5, TRK_LAMP, 2.99, 1.2, s * 0.85),                  // Scheinwerfer
+    B(0.9, 0.75, 0.03, TRK_GLASS, 2.35, 3.0, s * 1.235),                // Seitenfenster
+    B(0.07, 0.55, 0.16, TRK_DARK, 2.75, 2.95, s * 1.5), B(0.6, 0.04, 0.04, TRK_DARK, 2.55, 3.15, s * 1.38),   // Spiegel
+    B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.78, s * 1.12), B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.42, s * 1.12),   // Trittstufen
+    B(1.3, 0.12, 0.45, TRK_DARK, 1.9, 1.12, s * 1.03),                  // Kotflügel vorne
+    { geo: new THREE.CylinderGeometry(0.33, 0.33, 1.25, 16), mat: TRK_CHROME, p: [0.0, 0.75, s * 0.92], r: [0, 0, Math.PI / 2] },   // Tanks
+    B(0.05, 0.14, 0.32, TRK_TAIL, -4.3, 1.05, s * 1.0));
+  const bodyG = partsToGroup(P, true); root.add(bodyG);
+  const spinners = [], fronts = [];
+  for (const [wx, dual] of [[1.9, false], [-1.9, true], [-3.2, true]]) for (const s of [-1, 1]) {
+    const pivot = new THREE.Group(); pivot.position.set(wx, TRK_WHEEL_R, s * (dual ? 0.92 : 1.05)); root.add(pivot);
+    const spin = new THREE.Group(); spin.add(trkWheel(dual)); pivot.add(spin);
+    spinners.push(spin); if (wx > 0) fronts.push(pivot);
+  }
+  scene.add(root);
+  const dummy = new THREE.Group();
+  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
+}
+
+/* ---------- Depots: Firmen, bei denen Fracht abgeholt / abgeliefert wird ----------
+   Typen: spedition (Fuhrhof), getraenke, baustoff, bauer, fabrik, supermarkt, tankstelle, saegewerk, biogas.
+   Veitsbronn (groß): Lage aus den OSM-Gewerbe-/Hofflächen der Kartendaten (landuse industrial/commercial/retail/farmyard). */
+const TRK_TYPES = {
+  spedition: { icon: '🚛', n: 'Fuhrhof' }, getraenke: { icon: '🍺', n: 'Getränkemarkt' }, baustoff: { icon: '🧱', n: 'Baustoffhandel' },
+  bauer: { icon: '🌾', n: 'Bauernhof' }, fabrik: { icon: '🏭', n: 'Fabrik' }, supermarkt: { icon: '🛒', n: 'Supermarkt' },
+  tankstelle: { icon: '⛽', n: 'Tankstelle' }, saegewerk: { icon: '🪵', n: 'Sägewerk' }, biogas: { icon: '♻️', n: 'Biogasanlage' },
+};
+const TRK_DEPOT_SRC = {
+  veitsbronn: [
+    ['hof', 'spedition', 'Fuhrhof Am Reitweg', 'Veitsbronn', -857, 1109],
+    ['bau1', 'baustoff', 'Baustoffhandel Bruckleite', 'Veitsbronn', -172, 1350],
+    ['get1', 'getraenke', 'Getränkemarkt Siegelsdorf', 'Veitsbronn', 664, 1147],
+    ['tank1', 'tankstelle', 'Tankstelle Stockäckerstraße', 'Veitsbronn', -368, 1398],
+    ['bauer1', 'bauer', 'Bauernhof Seukendorf', 'Seukendorf', -1107, 2925],
+    ['bauer2', 'bauer', 'Bauernhof Zenntal', 'Zenntal', -3992, 2704],
+    ['bauer4', 'bauer', 'Bauernhof Cadolzburg', 'Cadolzburg', -722, 4083],
+    ['fab1', 'fabrik', 'Fabrik Schwadermühle', 'Cadolzburg', -1381, 4215],
+    ['sup1', 'supermarkt', 'Supermarkt Am Seukenbach', 'Seukendorf', -1055, 3864],
+    ['saeg1', 'saegewerk', 'Sägewerk Cadolzburg', 'Cadolzburg', -2029, 6200],
+    ['sup2', 'supermarkt', 'Supermarkt Cadolzburg', 'Cadolzburg', -1598, 5385],
+    ['fab2', 'fabrik', 'Fabrik Egersdorf', 'Egersdorf', 174, 5624],
+    ['bio1', 'biogas', 'Biogasanlage', 'Zenntal', -2567, 2661],
+    ['fab3', 'fabrik', 'Fabrik Mühlleite', 'Langenzenn', -7746, 3315],
+    ['bau2', 'baustoff', 'Baustoffhandel Nord', 'Langenzenn', -6602, 1814],
+    ['sup3', 'supermarkt', 'Supermarkt Langenzenn', 'Langenzenn', -5648, 2196],
+    ['get2', 'getraenke', 'Getränkemarkt Am Galgenberg', 'Langenzenn', -4974, 2263],
+    ['bauer3', 'bauer', 'Bauernhof Langenzenn', 'Langenzenn', -7215, 1088],
+  ],
+  welt: [
+    ['hof', 'spedition', 'Fuhrhof Süd', 'Gewerbegebiet Süd', 700, 850],
+    ['get1', 'getraenke', 'Getränke-Großhandel', 'Industriegebiet Nord', 180, -340],
+    ['bau1', 'baustoff', 'Baustoffhandel', 'Industriegebiet Nord', 290, -340],
+    ['tank1', 'tankstelle', 'Tankstelle', 'Südstadt', 40, 545],
+    ['sup1', 'supermarkt', 'Supermarkt', 'Südstadt', -95, 640],
+    ['bauer1', 'bauer', 'Hof Sonnenfeld', 'Felder', 270, 1070],
+    ['fab1', 'fabrik', 'Metallbau-Fabrik', 'Gewerbegebiet Süd', 870, 950],
+  ],
+};
+window.TRUCK_DEPOTS = [];
+(function placeDepots() {
+  const src = TRK_DEPOT_SRC[MAP_ID]; if (!src) return;
+  const S = window.MAP_STREETS || [];
+  const near = (x, z, R) => {   // nächster Straßenpunkt (Mitte der Straßen-Kiste, auf die Kiste geklemmt)
+    let best = null, bd = R;
+    for (const b of S) {
+      const cx = Math.max(b[0], Math.min(b[2], x)), cz = Math.max(b[1], Math.min(b[3], z));
+      const w = b[2] - b[0], d = b[3] - b[1];
+      const px = w > d * 2 ? cx : (b[0] + b[2]) / 2, pz = d > w * 2 ? cz : (b[1] + b[3]) / 2;   // lange Straße: auf die Mittellinie
+      const dd = Math.hypot(px - x, pz - z);
+      if (dd < bd) { bd = dd; best = { x: px, z: pz, b }; }
+    }
+    return best;
+  };
+  for (const [id, type, name, town, x0, z0] of src) {
+    const p = near(x0, z0, 400) || { x: x0, z: z0, b: null };
+    // Straßenrichtung: lange Kiste → ihre Längsachse, sonst Richtung zu einem Nachbarpunkt der Straße
+    let dx = 1, dz = 0;
+    if (p.b && (p.b[2] - p.b[0]) > (p.b[3] - p.b[1]) * 2) { dx = 1; dz = 0; }
+    else if (p.b && (p.b[3] - p.b[1]) > (p.b[2] - p.b[0]) * 2) { dx = 0; dz = 1; }
+    else {
+      let bestD = 1e9;
+      for (const b of S) {
+        const cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, d = Math.hypot(cx - p.x, cz - p.z);
+        if (d > 9 && d < 16 && Math.abs(d - 12) < bestD) { bestD = Math.abs(d - 12); dx = (cx - p.x) / d; dz = (cz - p.z) / d; }
+      }
+    }
+    TRUCK_DEPOTS.push({ id, type, name, town, x: p.x, z: p.z, dx, dz, yaw: Math.atan2(-dz, dx) });
+  }
+  // zwei LKW am Fuhrhof (für alle Spieler gleich, normale Fahrzeuge)
+  const hq = TRUCK_DEPOTS.find(d => d.type === 'spedition');
+  if (hq) for (const k of [1, 2]) {
+    const x = hq.x + hq.dx * (10 + k * 9), z = hq.z + hq.dz * (10 + k * 9);
+    MAP_VEHICLES.push({ x, z, y: groundH(x, z) + 0.3, yaw: hq.yaw, kind: 'car', ctype: 'truck' });
+  }
+})();

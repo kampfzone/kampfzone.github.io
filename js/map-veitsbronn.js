@@ -43,10 +43,12 @@ function buildVeitsbronnMap() {
   // Kartenrand: Wand an jeder Seite einer aktiven Kachel, hinter der keine aktive Kachel liegt
   for (const key of D.act) {
     const [i, j] = key.split('_').map(Number), x0 = BX0 + i * T, z0 = BZ0 + j * T;
-    if (!ACT.has(`${i - 1}_${j}`)) collider(x0 + 1, -50, z0 + T / 2, 2, 900, T + 4);
-    if (!ACT.has(`${i + 1}_${j}`)) collider(x0 + T - 1, -50, z0 + T / 2, 2, 900, T + 4);
-    if (!ACT.has(`${i}_${j - 1}`)) collider(x0 + T / 2, -50, z0 + 1, T + 4, 900, 2);
-    if (!ACT.has(`${i}_${j + 1}`)) collider(x0 + T / 2, -50, z0 + T - 1, T + 4, 900, 2);
+    let top = 0; for (let a = 0; a <= T; a += 20) for (const [px, pz] of [[x0 + a, z0], [x0 + a, z0 + T], [x0, z0 + a], [x0 + T, z0 + a]]) top = Math.max(top, H(px, pz));
+    const WH = top + 40 + 50;   // Wand bis 40 m über dem Rand-Gelände: zu Fuß/Auto kein Rauskommen, Flugzeuge fliegen drüber und wenden (vehicles.js)
+    if (!ACT.has(`${i - 1}_${j}`)) collider(x0 + 1, -50, z0 + T / 2, 2, WH, T + 4);
+    if (!ACT.has(`${i + 1}_${j}`)) collider(x0 + T - 1, -50, z0 + T / 2, 2, WH, T + 4);
+    if (!ACT.has(`${i}_${j - 1}`)) collider(x0 + T / 2, -50, z0 + 1, T + 4, WH, 2);
+    if (!ACT.has(`${i}_${j + 1}`)) collider(x0 + T / 2, -50, z0 + T - 1, T + 4, WH, 2);
   }
 
   /* --- Straßen fürs Radar, Überfälle, Fahrzeug-Untergrund --- */
@@ -66,6 +68,48 @@ function buildVeitsbronnMap() {
       const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.6, 24), m); c.position.set(v.x, H(v.x, v.z) + dy, v.z); c.receiveShadow = true; scene.add(c);
     }
   }
+  /* --- Segelflugplatz Fürth-Seckendorf (OSM: Graspiste 09/27, ca. 626 m): gemähte Piste, Randmarken, Windsack, 4 Propellerflugzeuge (keine Jets) --- */
+  (function airfield() {
+    const A = [-1452, 3733], B2 = [-2078, 3772], dx = B2[0] - A[0], dz = B2[1] - A[1], L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, nx = -uz, nz = ux, W = 15;
+    const pos = [], idx = [], uv = [];
+    const n = Math.ceil(L / 4);
+    for (let k = 0; k <= n; k++) for (const s of [-1, 0, 1]) {
+      const x = A[0] + ux * L * k / n + nx * W * s, z = A[1] + uz * L * k / n + nz * W * s;
+      pos.push(x, H(x, z) + 0.04, z); uv.push(x / 5, z / 5);
+    }
+    for (let k = 0; k < n; k++) for (let s = 0; s < 2; s++) { const a = k * 3 + s; idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    g.setAttribute('uv2', g.attributes.uv);
+    const strip = new THREE.Mesh(g, pbr('grass', 1, { map: tintedTex('grass', 0x7da246), mat: { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 } }));
+    strip.receiveShadow = true; scene.add(strip);
+    // Randmarken (weiß/orange) alle 50 m, Schwellen-Balken an beiden Enden
+    const mk = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.6 }), mo = new THREE.MeshStandardMaterial({ color: 0xf07020, roughness: 0.6 });
+    const yaw = Math.atan2(-uz, ux);
+    for (let s = 0; s <= L; s += 50) for (const side of [-1, 1]) {
+      const x = A[0] + ux * s + nx * (W + 0.5) * side, z = A[1] + uz * s + nz * (W + 0.5) * side;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.35, 0.5), (s / 50) % 2 ? mo : mk); m.position.set(x, H(x, z) + 0.17, z); m.rotation.y = yaw; m.castShadow = true; scene.add(m);
+    }
+    for (const s of [8, L - 8]) for (let q = -4; q <= 4; q++) {
+      const x = A[0] + ux * s + nx * q * 3, z = A[1] + uz * s + nz * q * 3;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 1.6), mk); m.position.set(x, H(x, z) + 0.06, z); m.rotation.y = yaw; scene.add(m);
+    }
+    // Windsack am Turm
+    const wx = -1603, wz = 3768, wy = H(wx, wz);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 7, 8), new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 0.5, roughness: 0.4 }));
+    pole.position.set(wx, wy + 3.5, wz); pole.castShadow = true; scene.add(pole);
+    const sock = new THREE.Group(); sock.position.set(wx, wy + 6.7, wz); sock.rotation.y = 0.6; scene.add(sock);
+    for (let k = 0; k < 5; k++) {
+      const r0 = 0.45 - k * 0.06, r1 = 0.45 - (k + 1) * 0.06, c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 0.7, 12, 1, true), k % 2 ? mk : mo);
+      c.material.side = THREE.DoubleSide; c.rotation.z = Math.PI / 2 - 0.25; c.position.set(0.35 + k * 0.68, -k * 0.17, 0); c.castShadow = true; sock.add(c);
+    }
+    window.VEITS_SOCK = sock;
+    // 4 Propellerflugzeuge an der Ostschwelle, Nase Richtung Piste (Start nach Westen, 27)
+    const head = Math.atan2(-uz, ux);
+    for (const [s, q] of [[22, -7], [22, 7], [44, -7], [44, 7]]) {
+      const x = A[0] + ux * s + nx * q, z = A[1] + uz * s + nz * q;
+      MAP_VEHICLES.push({ x, z, y: H(x, z) + 0.3, yaw: head, kind: 'plane' });
+    }
+  })();
   window.FIRE_POS = [9999, 9999]; window.SHIP_SMOKE = [9999, 16, 9999];
 
   /* --- Materialien für die Blender-Kacheln --- */
@@ -206,7 +250,7 @@ function buildVeitsbronnMap() {
   };
   const LEAFG = LEAF_CROWNS[0];
   const propSets = async key => {
-    let d; try { d = await (await fetch(`assets/veitsbronn/g_${key}.json?v=20261214-200711`)).json(); } catch (e) { return new THREE.Group(); }
+    let d; try { d = await (await fetch(`assets/veitsbronn/g_${key}.json?v=20261215-174329`)).json(); } catch (e) { return new THREE.Group(); }
     const grp = new THREE.Group(), byPart = new Map(), m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), col = new THREE.Color();
     const add = (geo, mat, mtx, color) => { const k = geo.uuid + mat.uuid; let a = byPart.get(k); if (!a) byPart.set(k, a = { geo, mat, list: [] }); a.list.push([mtx, color]); };
     for (const [t, xi, zi, yi, si] of d.p) {
@@ -260,7 +304,7 @@ function buildVeitsbronnMap() {
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261214-200711`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261215-174329`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');
