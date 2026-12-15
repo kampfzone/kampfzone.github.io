@@ -397,7 +397,7 @@
     const tab = MENU.tab, logo = CO.founded ? `<span class="logo" style="background:${CO.color}">${esc(CO.name[0] || '?')}</span> <span class="co">${esc(CO.name)}</span>` : '';
     let h = `<div class="w"><div class="hd"><h2>🚛 Spedition</h2>${logo}
       <button data-tab="markt" class="${tab === 'markt' ? 'on' : ''}">📋 Frachtmarkt</button><button data-tab="firma" class="${tab === 'firma' ? 'on' : ''}">🏢 Meine Firma</button>
-      <span class="pay">🪙 ${fmt(Math.floor(shopState.coins))}</span><button data-x="1">✕</button></div><div class="bd">`;
+      <span class="pay">🪙 ${fmt(Math.floor(shopState.coins))}</span><button data-x="1">✕</button></div><div class="bd"><p><button class="go" data-navt="1">📍 Navi zum LKW</button> <button data-navj="1" ${JOB ? '' : 'disabled'}>📍 Navi zum Auftrag</button> <span class="note">Auf der Karte (K): 🚛 = LKW · 🏭 = Firmen · 🏠 = deine Garage</span></p>`;
     if (tab === 'markt') {
       if (JOB) {
         const c = CARGO[JOB.c];
@@ -453,10 +453,10 @@
   }
   function onClick(e) {
     if (e.target === MENU.el) { closeMenu(); return; }
-    const b = e.target.closest('[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
+    const b = e.target.closest('[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
     if (!b) return; const D = b.dataset;
     if (window.sndClick) sndClick(0.03, 2.2);
-    if (D.tab) { MENU.tab = D.tab; render(); }
+    if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
     else if (D.x) closeMenu();
     else if (D.acc !== undefined) acceptJob(MKT.offers[+D.acc]);
     else if (D.cancel) { cancelJob(); render(); }
@@ -477,6 +477,37 @@
       coSave(); render();
     } else if (D.fire !== undefined) { CO.drivers.splice(+D.fire, 1); coSave(); render(); }
     else if (D.recol) { CO.color = D.recol; coSave(); paintTrucks(); buildGarages(); render(); }
+  }
+
+  /* ---------- Symbole auf großer Karte (K) und Minikarte: 🏭 Depots, 🏠 eigene Garagen, 🚛 freie LKW, Auflieger ---------- */
+  const freeTrucks = () => vehicles.filter(v => isTruckV(v) && !v.wreck && (!v.d || v.i === ride.v));
+  window.mapExtraMarks = function (g, P, big, fs) {
+    g.textAlign = 'center'; if (big) fs = Math.max(22, fs);
+    const lab = (txt, x, y, col) => { g.font = `bold ${Math.max(13, Math.round(fs * 0.7))}px system-ui,sans-serif`; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+    for (const d of DEP) {
+      const q = P(d.x, d.z); if (!q) continue;
+      const own = CO.founded && CO.garages[d.id], ic = own ? '🏠' : d.type === 'spedition' ? '🚛' : '🏭';
+      g.font = `${big ? fs : 11}px sans-serif`; g.fillText(ic, q[0], q[1] + (big ? 5 : 4));
+      if (big) lab(own ? `${CO.name} · ${d.name}` : d.name, q[0], q[1] + fs + 6, d.type === 'spedition' || own ? '#ffcc33' : '#9fd8ff');
+    }
+    for (const v of freeTrucks()) {
+      const q = P(v.i === ride.v ? ride.pos.x : v.x, v.i === ride.v ? ride.pos.z : v.z); if (!q) continue;
+      g.fillStyle = '#ffcc33'; g.beginPath(); g.arc(q[0], q[1], big ? 14 : 6, 0, 7); g.fill();
+      g.font = `${big ? 18 : 9}px sans-serif`; g.fillText('🚛', q[0], q[1] + (big ? 5 : 3));
+      if (big) lab('LKW', q[0], q[1] - 18, '#ffcc33');
+    }
+    if (TR.mesh && TR.att < 0) { const q = P(TR.x, TR.z); if (q) { g.font = `${big ? fs : 11}px sans-serif`; g.fillText('📦', q[0], q[1] + 4); if (big) lab('Auflieger', q[0], q[1] - 12, '#37c8ff'); } }
+  };
+  function navToTruck() {
+    const p = me.pos; let best = null, bd = 1e9;
+    for (const v of freeTrucks()) { const d = Math.hypot(v.x - p.x, v.z - p.z); if (d < bd) { bd = d; best = v; } }
+    if (!best) { showMsg('Gerade ist kein LKW frei'); return; }
+    navSet(best.x, best.z); closeMenu(); showMsg(`📍 Navi zum LKW gesetzt (${bd > 1000 ? (bd / 1000).toFixed(1) + ' km' : Math.round(bd) + ' m'}) – dort E drücken`);
+  }
+  function navToJob() {
+    if (!JOB) { showMsg('Kein Auftrag – erst einen annehmen'); return; }
+    const t = JOB.phase === 'pickup' ? { x: TR.x, z: TR.z } : depById(JOB.b);
+    navSet(t.x, t.z); closeMenu(); showMsg(JOB.phase === 'pickup' ? '📍 Navi zum Auflieger gesetzt' : '📍 Navi zum Ziel gesetzt');
   }
 
   /* ---------- Schleife ---------- */

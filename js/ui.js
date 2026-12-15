@@ -205,6 +205,7 @@ function drawRadar(dt) {
   for (const T of window.DRIFT_TRACKS || []) { const [x, y] = toR(...T.start); if (Math.hypot(x - R, y - R) < R - 6) { g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText('🏁', x, y + 4); } }
   for (const s of window.MAP_POIS || []) { const [x, y] = toR(s.x, s.z); if (Math.hypot(x - R, y - R) < R - 6) { g.font = '13px sans-serif'; g.textAlign = 'center'; g.fillText(s.t, x, y + 4); } }
   for (const s of window.GUN_SHOPS || []) { const [x, y] = toR(s.x, s.z); if (Math.hypot(x - R, y - R) < R - 6) { g.font = '12px sans-serif'; g.textAlign = 'center'; g.fillText('🔫', x, y + 4); } }
+  if (window.mapExtraMarks) { g.save(); try { mapExtraMarks(g, (x, z) => { const q = toR(x, z); return Math.hypot(q[0] - R, q[1] - R) < R - 6 ? q : null; }, false, 12); } catch (e) {} g.restore(); }   // Spedition (company.js)
   for (const c of window.MAP_JOBS || []) { const [x, y] = toR(c.x, c.z); if (Math.hypot(x - R, y - R) < R - 6) { g.fillStyle = '#ffcc33'; g.font = 'bold 11px sans-serif'; g.textAlign = 'center'; g.fillText('$', x, y + 4); } }
   if (window.JOB_TGT) {
     let [x, y] = toR(window.JOB_TGT.x, window.JOB_TGT.z); const d = Math.hypot(x - R, y - R); if (d > R - 7) { x = R + (x - R) / d * (R - 7); y = R + (y - R) / d * (R - 7); }
@@ -479,6 +480,7 @@ function drawBigMap() {
   for (const s of window.GUN_SHOPS || []) { const [x, y] = P(s.x, s.z); g.fillText('🔫', x, y + 5); }
   for (const T of window.DRIFT_TRACKS || []) { const [x, y] = P(...T.start); g.fillText('🏁', x, y + 5); }
   for (const c of window.MAP_JOBS || []) { const [x, y] = P(c.x, c.z); g.fillStyle = '#ffcc33'; g.font = 'bold 14px sans-serif'; g.fillText('$', x, y + 5); g.font = fs + 'px sans-serif'; }
+  if (window.mapExtraMarks) { g.save(); try { mapExtraMarks(g, P, true, fs); } catch (e) {} g.restore(); g.textAlign = 'center'; g.font = fs + 'px sans-serif'; }   // Spedition (company.js)
   if (window.JOB_TGT) { const [x, y] = P(window.JOB_TGT.x, window.JOB_TGT.z); g.fillStyle = '#37c8ff'; g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath(); g.fill(); }
   // Route + Ziel
   if (NAV.tgt) {
