@@ -250,7 +250,7 @@ function buildVeitsbronnMap() {
   };
   const LEAFG = LEAF_CROWNS[0];
   const propSets = async key => {
-    let d; try { d = await (await fetch(`assets/veitsbronn/g_${key}.json?v=20261215-174329`)).json(); } catch (e) { return new THREE.Group(); }
+    let d; try { d = await (await fetch(`assets/veitsbronn/g_${key}.json?v=20261215-174424`)).json(); } catch (e) { return new THREE.Group(); }
     const grp = new THREE.Group(), byPart = new Map(), m4 = new THREE.Matrix4(), base = new THREE.Matrix4(), col = new THREE.Color();
     const add = (geo, mat, mtx, color) => { const k = geo.uuid + mat.uuid; let a = byPart.get(k); if (!a) byPart.set(k, a = { geo, mat, list: [] }); a.list.push([mtx, color]); };
     for (const [t, xi, zi, yi, si] of d.p) {
@@ -304,7 +304,7 @@ function buildVeitsbronnMap() {
   const V = window.VEITS_STATE = { tiles, near: 0, far: 0 };
   const load = (t, far) => new Promise(res => {
     active++;
-    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261215-174329`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
+    loader.load(`assets/veitsbronn/${t.key}${far ? '_fern' : ''}.glb?v=20261215-174424`, gl => { active--; const o = gl.scene; fixMats(o, !far); o.updateMatrixWorld(true); res(o); },
       undefined, err => { active--; console.warn('Kachel fehlt', t.key, far, err); res(null); });
   });
   const status = document.createElement('div');
