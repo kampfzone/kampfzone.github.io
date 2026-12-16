@@ -149,7 +149,59 @@
   function buyTune(i) {
     const l = TUNED[i] || 0, nx = TUNE[l + 1]; if (!nx || !pay(nx.c)) return false;
     TUNED[i] = l + 1; localStorage.setItem(TUNE_KEY, JSON.stringify(TUNED)); if (ride.v === i) setTruckMass();
-    showMsg('🔧 LKW getunt: ' + nx.n + ' – max. ' + nx.v + ' km/h'); return true;
+    showMsg(TUNED[i] >= 3 ? '🔧 ' + nx.n + ' – max. ' + nx.v + ' km/h · ⚠️ Achtung: ohne Begrenzer illegal – Blitzer und Polizei!' : '🔧 LKW getunt: ' + nx.n + ' – max. ' + nx.v + ' km/h'); return true;
+  }
+  /* ---------- Polizei: illegal getunte LKW (Stufe 3/4) zu schnell → Blitzer / Streife → Verfolgung ---------- */
+  const COPS = { cams: [], t: 0, stopT: 0, on: false, flashT: 0 };
+  { const st = (window.MAP_STREETS || []).filter(s => Math.max(s[2] - s[0], s[3] - s[1]) > 60), n = Math.min(8, Math.max(3, st.length / 40 | 0));
+    const POLE = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 }), BOX = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 }), LENS = new THREE.MeshBasicMaterial({ color: 0x222831 });
+    for (let k = 0; k < n * 5 && COPS.cams.length < n; k++) {
+      const [x0, z0, x1, z1] = st[Math.random() * st.length | 0], alongX = x1 - x0 > z1 - z0;
+      const x = alongX ? x0 + (x1 - x0) * (0.3 + Math.random() * 0.4) : (x0 + x1) / 2 + Math.max(4, (x1 - x0) / 2 + 1.5), z = alongX ? (z0 + z1) / 2 + Math.max(4, (z1 - z0) / 2 + 1.5) : z0 + (z1 - z0) * (0.3 + Math.random() * 0.4);
+      if (COPS.cams.some(c => Math.hypot(c.x - x, c.z - z) < 300)) continue;
+      const y = groundH(x, z, 200), g = new THREE.Group(); g.position.set(x, y, z);
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3, 8), POLE); p.position.y = 1.5; g.add(p);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.55), BOX); b.position.y = 3.2; g.add(b);
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.22, 0.6), LENS); l.position.y = 3.25; g.add(l);
+      const fl = new THREE.PointLight(0xffffff, 0, 30); fl.position.y = 3.3; g.add(fl);
+      scene.add(g); COPS.cams.push({ x, z, fl, last: 0 });
+    }
+  }
+  function copsTick(dt) {
+    const now = performance.now();
+    for (const c of COPS.cams) if (c.fl.intensity > 0) c.fl.intensity = Math.max(0, c.fl.intensity - dt * 20);
+    const ch = window.robChase ? robChase() : null;
+    if (COPS.on && !ch) {   // Verfolgung vorbei: tot = erwischt (Strafe), sonst entkommen
+      const p = typeof H !== 'undefined' && H.players && H.players[myId];
+      if (p && p.alive === false) bust(COPS.truck, TUNED[COPS.truck] || 0, true); else COPS.on = false;
+    }
+    if (!inTruck()) return;
+    const stage = TUNED[ride.v] || 0, kmh = Math.hypot(ride.cvx || 0, ride.cvz || 0) * 3.6;
+    if (COPS.on && ch) {   // gestellt: Streifenwagen direkt dran und du stehst
+      const near = Math.min(1e9, ...ch.cars.map(c => Math.hypot(c.x - ride.pos.x, c.z - ride.pos.z)));
+      COPS.stopT = near < 18 && kmh < 8 ? COPS.stopT + dt : 0;
+      if (COPS.stopT > 1.2) bust(ride.v, stage);
+      return;
+    }
+    if (stage < 3 || kmh < 100) return;
+    const stars = kmh >= 155 ? 3 : kmh >= 135 ? 2 : 1;
+    for (const c of COPS.cams) if (now - c.last > 15000 && Math.hypot(c.x - ride.pos.x, c.z - ride.pos.z) < 16) {   // Blitzer
+      c.last = now; c.fl.intensity = 40; return wanted(stars, `📸 Geblitzt mit ${Math.round(kmh)} km/h! Die Polizei ist hinter dir her!`);
+    }
+    COPS.t += dt;
+    if (COPS.t > 20) { COPS.t = 0; if (kmh > 115 && Math.random() < 0.3) wanted(stars, `🚔 Eine Streife hat dich mit ${Math.round(kmh)} km/h gesehen!`); }   // zufällige Streife
+  }
+  function wanted(stars, msg) {
+    if (!window.robWanted) return;
+    COPS.on = true; COPS.stopT = 0; COPS.truck = ride.v; robWanted(stars); showMsg(msg + ' (anhalten = Strafe · entkommen = nichts passiert)');
+  }
+  function bust(i, stage, ended) {
+    COPS.on = false; COPS.stopT = 0;
+    const fine = Math.min(Math.floor(shopState.coins), 2000 + stage * 2000), take = stage >= 3 && Math.random() < 0.4;
+    shopState.coins -= fine; if (window.saveShop) saveShop(); if (window.updateCoins) updateCoins(true);
+    if (take) { TUNED[i] = 0; localStorage.setItem(TUNE_KEY, JSON.stringify(TUNED)); setTruckMass(); }
+    if (!ended && window.robEnd) robEnd(`🚔 Erwischt! Strafe: ${fmt(fine)} Coins`); else showMsg(`🚔 Erwischt! Strafe: ${fmt(fine)} Coins`);
+    setTimeout(() => showMsg(take ? '🔧 Die Polizei hat dein Tuning beschlagnahmt – der LKW ist wieder Serie (90 km/h)!' : '🔧 Glück gehabt: Das Tuning darfst du behalten.'), 2500);
   }
   window.KZ_TRUCKTUNE = { TUNE, stage: i => TUNED[i] || 0, buy: i => buyTune(i), apply: () => setTruckMass() };
   function setTruckMass() {   // angehängter Auflieger macht den LKW schwerer (träger, längerer Bremsweg)
@@ -563,7 +615,7 @@
   (function loop() {
     requestAnimationFrame(loop);
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-    try { if (window.KZ_GARAGE) KZ_GARAGE.tick(dt);
+    try { if (window.KZ_GARAGE) KZ_GARAGE.tick(dt); copsTick(dt);
       if (inTruck()) {   // Tempobegrenzer je Tuning-Stufe
         const vm = tuneOf(ride.v).v / 3.6, sp = Math.hypot(ride.cvx || 0, ride.cvz || 0);
         if (sp > vm) { const k = Math.max(vm / sp, 1 - dt * 1.5); ride.cvx *= k; ride.cvz *= k; }

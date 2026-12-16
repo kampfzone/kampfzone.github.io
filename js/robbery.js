@@ -111,6 +111,7 @@
     setStars(Math.max(chase.stars, stars));
   }
   window.robWanted = startChase;   // zum Testen: robWanted(3)
+  window.robEnd = msg => { if (chase) endChase(msg); };   // Spedition (company.js): LKW gestellt
   function setStars(n) {
     chase.stars = Math.min(5, n);
     while (chase.cars.length < chase.stars) addCar();
