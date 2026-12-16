@@ -64,10 +64,16 @@ function renderTuning() {
     <div class="tStats">
       <div><b>${S.ps}</b><span>PS</span></div><div><b>${S.t100 < 90 ? S.t100.toFixed(1) + ' s' : '–'}</b><span>0–100 km/h</span></div>
       <div><b>${S.t200 < 90 ? S.t200.toFixed(1) + ' s' : '–'}</b><span>0–200 km/h</span></div>
-      <div><b>${S.vmax}</b><span>km/h max</span></div><div><b>${S.brake} m</b><span>Bremsweg</span></div><div><b>${S.grip.toFixed(2)}</b><span>Grip</span></div>
+      <div><b>${type === 'truck' && window.KZ_TRUCKTUNE ? KZ_TRUCKTUNE.TUNE[KZ_TRUCKTUNE.stage(ride.v)].v : S.vmax}</b><span>km/h max</span></div><div><b>${S.brake} m</b><span>Bremsweg</span></div><div><b>${S.grip.toFixed(2)}</b><span>Grip</span></div>
     </div>
     <div class="tTabs"><button data-tab="perf" class="${TUI.tab === 'perf' ? 'on' : 'sec'}">⚙ Leistung</button><button data-tab="look" class="${TUI.tab === 'look' ? 'on' : 'sec'}">🎨 Optik</button></div>`;
   if (TUI.tab === 'perf') {
+    if (type === 'truck' && window.KZ_TRUCKTUNE) {   // LKW: Geschwindigkeits-Stufen bis 160 km/h (dieselben wie P → Meine Firma → Tuning)
+      const TT = KZ_TRUCKTUNE.TUNE, l = KZ_TRUCKTUNE.stage(ride.v), nx = TT[l + 1];
+      const dots = TT.slice(1).map((_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('');
+      h += `<div class="tRow"><div class="nm">🚛 Höchstgeschwindigkeit<small>Jetzt: ${TT[l].n} · max. ${TT[l].v} km/h – Stufe 4 = 160 km/h ohne Begrenzer</small>${nx ? `<em class="gain">${nx.n}: ${nx.v} km/h</em>` : ''}</div><span class="lv">${dots}</span>
+        ${nx ? `<button data-ttune="1" ${shopState.coins < nx.c ? 'disabled' : ''}>+ ${coin(nx.c)}</button>` : '<button class="sec" disabled>MAX</button>'}</div>`;
+    }
     for (const [k, name, desc, max] of TUNE_CATS) {
       const lv = T[k], own = T.max[k], cost = own < max ? TUNE_COST[k][own] : 0;
       const dots = Array.from({ length: max }, (_, i) => `<i class="${i < lv ? 'on' : i < own ? 'own' : ''}"></i>`).join('');
@@ -114,11 +120,12 @@ $('tuneBody').addEventListener('click', e => {
     const i = +b.dataset.tire;
     if (!T.tires.includes(i)) { if (!pay(TIRES[i].price)) return; T.tires.push(i); }
     T.tire = i;
+  } else if (b.dataset.ttune) { if (!window.KZ_TRUCKTUNE || !KZ_TRUCKTUNE.buy(ride.v)) return; initAudio(); sndBeep(990, 0.15, 0.12, 'triangle');
   } else if (b.dataset.nitro) { if (!pay(NITRO_PRICE)) return; T.nitro = true; }
   else if (b.dataset.liv !== undefined) T.liv = +b.dataset.liv;
   else if (b.dataset.rim !== undefined) T.rim = +b.dataset.rim;
   else if (b.dataset.neon !== undefined) { const n = +b.dataset.neon; if (n >= 0 && !T.neonOwn) { if (!pay(NEON_PRICE)) return; T.neonOwn = true; } T.neon = n; }
   else if (b.dataset.wing !== undefined) T.wing = b.dataset.wing === '1';
-  saveTune(); applyTuning(); renderTuning();
+  saveTune(); applyTuning(); if (ride.ctype === 'truck' && window.KZ_TRUCKTUNE) KZ_TRUCKTUNE.apply(); renderTuning();
 });
 $('tuneClose').onclick = closeTuning;

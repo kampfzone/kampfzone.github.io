@@ -146,9 +146,15 @@
     { n: 'Stufe 3', v: 140, P: 1.85, c: 14000 }, { n: 'Stufe 4 (ohne Begrenzer)', v: 160, P: 2.3, c: 25000 } ];
   const TUNE_KEY = 'kz_trktune', TUNED = (() => { try { return JSON.parse(localStorage.getItem(TUNE_KEY)) || {}; } catch (e) { return {}; } })();
   const tuneOf = i => TUNE[Math.min(TUNE.length - 1, TUNED[i] || 0)];
+  function buyTune(i) {
+    const l = TUNED[i] || 0, nx = TUNE[l + 1]; if (!nx || !pay(nx.c)) return false;
+    TUNED[i] = l + 1; localStorage.setItem(TUNE_KEY, JSON.stringify(TUNED)); if (ride.v === i) setTruckMass();
+    showMsg('🔧 LKW getunt: ' + nx.n + ' – max. ' + nx.v + ' km/h'); return true;
+  }
+  window.KZ_TRUCKTUNE = { TUNE, stage: i => TUNED[i] || 0, buy: i => buyTune(i), apply: () => setTruckMass() };
   function setTruckMass() {   // angehängter Auflieger macht den LKW schwerer (träger, längerer Bremsweg)
     if (!inTruck() || !ride.carK) return;
-    const base = CAR_TYPES.truck.p, add = TR.att === ride.v ? TR.mass * 0.55 : 0;
+    const base = typeof carParams === 'function' ? carParams('truck') : CAR_TYPES.truck.p, add = TR.att === ride.v ? TR.mass * 0.55 : 0;   // inkl. Tuning aus Menü T
     ride.carK.m = base.m + add; ride.carK.Iz = base.Iz * (1 + add / base.m * 0.8); ride.carK.roll = base.roll * (1 + add / base.m); ride.carK.brake = base.brake * (1 - 0.35 * add / (base.m + add));
     const t = TUNED[ride.v] || 0, tu = TUNE[t];   // Tuning: mehr Leistung, bessere Bremsen + Reifen
     ride.carK.P = base.P * tu.P; ride.carK.Fmax = base.Fmax * (1 + (tu.P - 1) * 0.6); ride.carK.brake *= 1 + t * 0.12;
@@ -497,7 +503,7 @@
     const b = e.target.closest('[data-tune],[data-navg],[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
     if (!b) return; const D = b.dataset;
     if (window.sndClick) sndClick(0.03, 2.2);
-    if (D.tune) { const i = +D.tune, l = TUNED[i] || 0, nx = TUNE[l + 1]; if (nx && pay(nx.c)) { TUNED[i] = l + 1; localStorage.setItem(TUNE_KEY, JSON.stringify(TUNED)); if (ride.v === i) setTruckMass(); showMsg('🔧 LKW getunt: ' + nx.n + ' – max. ' + nx.v + ' km/h'); render(); } } else if (D.navg) { const g = window.KZ_GARAGE && KZ_GARAGE.G[CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0]]; if (g) { navSet(g.entry.x, g.entry.z); closeMenu(); showMsg('📍 Navi zur Garage gesetzt'); } } else if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
+    if (D.tune) { if (buyTune(+D.tune)) render(); } else if (D.navg) { const g = window.KZ_GARAGE && KZ_GARAGE.G[CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0]]; if (g) { navSet(g.entry.x, g.entry.z); closeMenu(); showMsg('📍 Navi zur Garage gesetzt'); } } else if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
     else if (D.x) closeMenu();
     else if (D.acc !== undefined) acceptJob(MKT.offers[+D.acc]);
     else if (D.cancel) { cancelJob(); render(); }
