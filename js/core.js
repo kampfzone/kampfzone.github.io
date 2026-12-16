@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261216-173508 durch eine Versionsnummer ersetzt */
-const BUILD = '20261216-173508';
+/* Update-Prüfung: beim Veröffentlichen wird 20261216-174102 durch eine Versionsnummer ersetzt */
+const BUILD = '20261216-174102';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };
@@ -54,9 +54,22 @@ document.getElementById('btnUpdate').onclick = () => freshReload(UPD.newer);
 // Gewählte Karte: „tokio“ (Standard) oder „hafen“ (alte Karte). Wird beim Laden festgelegt; Wechsel = Seite neu laden.
 const MAP_ID = (() => {
   let m = 'tokio';
-  try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}
+  try { m = new URLSearchParams(location.search).get('map') || 'tokio'; } catch (e) {}   // ohne ?map= immer die leichte Menü-Karte (schneller Seitenaufruf)
   return m === 'hafen' || m === 'welt' || m === 'kreppendorf' || m === 'sonnenhof' || (m === 'veitsbronn' && window.VEITS) ? m : 'tokio';
 })();
+// Im Menü gewählte Karte (gemerkt): wird erst beim Spielstart geladen, falls sie nicht schon geladen ist
+let MAP_CHOICE = (() => { let m = null; try { m = localStorage.getItem('kz_map'); } catch (e) {}
+  const ok = [...document.getElementById('mapIn').options].some(o => o.value === m); return ok ? m : MAP_ID; })();
+if (/[?&]map=/.test(location.search)) MAP_CHOICE = MAP_ID;
+// Spielstart mit einer noch nicht geladenen Karte: Seite mit ?map=… neu laden und danach automatisch starten
+function needMapLoad(start) {
+  if (MAP_CHOICE === MAP_ID) return false;
+  try { sessionStorage.setItem('kz_autostart', JSON.stringify(start)); } catch (e) {}
+  const lo = document.getElementById('mapLoading'); if (lo) lo.classList.remove('hidden');
+  const u = new URL(location.href); u.searchParams.set('map', MAP_CHOICE); u.hash = '';
+  setTimeout(() => location.replace(u.toString()), 50);
+  return true;
+}
 const KREP_MAP = MAP_ID === 'kreppendorf' || MAP_ID === 'sonnenhof' || MAP_ID === 'veitsbronn';   // echte Orte aus Bayern-Daten (gleicher Kartenbauer)
 // Karte wechseln (im Menü) bzw. auf die Karte des Hosts umschalten: Seite mit ?map=… neu laden
 function switchMap(id, joinCode) {
@@ -64,8 +77,9 @@ function switchMap(id, joinCode) {
   const u = new URL(location.href); u.searchParams.set('map', id); if (joinCode) u.hash = joinCode;
   location.replace(u.toString());
 }
-document.getElementById('mapIn').value = MAP_ID;
-document.getElementById('mapIn').onchange = e => { document.getElementById('menuMsg').textContent = 'Karte wird geladen …'; switchMap(e.target.value); };
+document.getElementById('mapIn').value = MAP_CHOICE;
+document.getElementById('mapIn').onchange = e => { MAP_CHOICE = e.target.value; try { localStorage.setItem('kz_map', MAP_CHOICE); } catch (er) {}
+  document.getElementById('menuMsg').textContent = MAP_CHOICE === MAP_ID ? '' : 'Karte gewählt – sie lädt, wenn du startest.'; document.getElementById('menuMsg').style.color = '#9fe09f'; };
 const KILL_LIMIT = 25;
 const PR = 0.38, PH = 1.85, EYE = 1.65, STEP = 0.8, GRAV = 24;
 const COLORS = ['#e74c3c','#3498db','#2ecc71','#f1c40f','#9b59b6','#e67e22','#1abc9c','#ff6fb5','#ecf0f1','#a0522d','#00e5ff','#c0ff33'];

@@ -49,8 +49,20 @@ function hostGame(mode, bots, autoLock) {
     if (!running) menuMsg('Fehler: ' + e.type); else feed('Netzwerkfehler: ' + e.type);
   });
 }
-$('btnHost').onclick = () => hostGame($('modeIn').value, +$('botsIn').value, false);
-$('btnQuick').onclick = () => hostGame('ffa', 5, true);
+$('btnHost').onclick = () => { const mode = $('modeIn').value, bots = +$('botsIn').value;
+  if (!needMapLoad({ a: 'host', mode, bots })) hostGame(mode, bots, false); };
+$('btnQuick').onclick = () => { if (!needMapLoad({ a: 'quick' })) hostGame('ffa', 5, true); };
+// nach dem Nachladen der gewählten Karte: direkt weiter ins Spiel (Ladebildschirm bis dahin)
+try {
+  const s = JSON.parse(sessionStorage.getItem('kz_autostart') || 'null');
+  if (s) {
+    sessionStorage.removeItem('kz_autostart');
+    $('mapLoading').classList.remove('hidden');
+    const go = () => { $('mapLoading').classList.add('hidden');
+      if (s.a === 'host') { $('modeIn').value = s.mode; $('botsIn').value = String(s.bots); hostGame(s.mode, s.bots, false); } else hostGame('ffa', 5, true); };
+    if (document.readyState === 'complete') setTimeout(go, 300); else addEventListener('load', () => setTimeout(go, 300));
+  }
+} catch (e) {}
 $('btnJoin').onclick = () => {
   initAudio();
   if (typeof Peer === 'undefined') return menuMsg('Netzwerk-Bibliothek konnte nicht geladen werden (Internet?).');

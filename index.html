@@ -94,6 +94,12 @@
   #menuNews h4 { margin: 0 0 10px; font-family: Rajdhani, sans-serif; letter-spacing: 3px; color: var(--kzA); font-size: 20px; display: flex; justify-content: space-between; align-items: center; }
   #menuNews h4 button { margin: 0; }
   #menuHelp { margin-top: 10px; }
+  #mapLoading { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; text-align: center; background: #06090e;
+    font-family: Rajdhani, sans-serif; font-size: 20px; letter-spacing: 2px; color: #9aa6ba; }
+  #mapLoading .logo { font-size: 56px; margin-bottom: 18px; }
+  .mlBar { width: 260px; height: 5px; margin: 0 auto 12px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .mlBar i { display: block; width: 40%; height: 100%; background: var(--kzA); animation: mlRun 1.1s ease-in-out infinite; }
+  @keyframes mlRun { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
   @media (max-width: 1500px) { .mTab { font-size: 14.5px; padding: 9px 9px; letter-spacing: .5px; } #menuTop { gap: 12px; } .logo { font-size: 32px; } }
   #langRow { margin-top: 12px !important; }
   /* kleine Bildschirme / Handy: alles untereinander, scrollbar */
@@ -635,6 +641,8 @@
   <div class="tb veh" data-t="tune">🔧</div>
   <div class="tb veh" data-t="nitro">🔥<br><small>NITRO</small></div>
 </div>
+<div id="mapLoading" class="hidden"><div><div class="logo">KAMPFZONE</div><div class="mlBar"><i></i></div>Karte wird geladen …</div></div>
+<script>try { if (sessionStorage.getItem('kz_autostart')) document.getElementById('mapLoading').classList.remove('hidden'); } catch (e) {}</script>
 <div id="rotateHint">📱↻<br>Bitte das Handy quer halten</div>
 
 <div id="board" class="hidden"><h2>PUNKTESTAND</h2><table><thead><tr><th>Spieler</th><th class="n">Elim.</th><th class="n">Tode</th><th class="n">K/D</th></tr></thead><tbody id="boardBody"></tbody></table></div>
@@ -815,41 +823,41 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261216-173508"></script>
-<script src="js/lang.js?v=20261216-173508"></script>
-<script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || localStorage.getItem('kz_map') || 'tokio'; } catch (e) {}   // echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261216-173508"><\/script><script src="js/map-veitsbronn.js?v=20261216-173508"><\/script>`);
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261216-173508"><\/script><script src="js/${m}-extra.js?v=20261216-173508"><\/script>`); }</script><script src="js/core.js?v=20261216-173508"></script>
-<script src="js/map-kreppendorf.js?v=20261216-173508"></script><script src="js/bunker.js?v=20261216-173508"></script><script src="js/trees-blender.js?v=20261216-173508"></script><script src="js/map.js?v=20261216-173508"></script>
-<script src="js/models.js?v=20261216-173508"></script>
-<script src="js/game.js?v=20261216-173508"></script>
+<script src="js/lang-en.js?v=20261216-174102"></script>
+<script src="js/lang.js?v=20261216-174102"></script>
+<script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || 'tokio'; } catch (e) {}   // ohne ?map= leichte Menü-Karte; echte Orte: nur die Daten der gewählten Karte laden
+  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261216-174102"><\/script><script src="js/map-veitsbronn.js?v=20261216-174102"><\/script>`);
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261216-174102"><\/script><script src="js/${m}-extra.js?v=20261216-174102"><\/script>`); }</script><script src="js/core.js?v=20261216-174102"></script>
+<script src="js/map-kreppendorf.js?v=20261216-174102"></script><script src="js/bunker.js?v=20261216-174102"></script><script src="js/trees-blender.js?v=20261216-174102"></script><script src="js/map.js?v=20261216-174102"></script>
+<script src="js/models.js?v=20261216-174102"></script>
+<script src="js/game.js?v=20261216-174102"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/charmodel.js?v=20261216-173508"></script>
-<script src="js/ladder.js?v=20261216-173508"></script>
-<script src="js/truck.js?v=20261216-173508"></script>
-<script src="js/vehicles.js?v=20261216-173508"></script>
-<script src="js/net.js?v=20261216-173508"></script><script src="js/boss.js?v=20261216-173508"></script>
-<script src="js/admin.js?v=20261216-173508"></script>
-<script src="js/scope.js?v=20261216-173508"></script>
-<script src="js/ui.js?v=20261216-173508"></script>
-<script src="js/jobs.js?v=20261216-173508"></script>
-<script src="js/gamepad.js?v=20261216-173508"></script>
-<script src="js/ffb.js?v=20261216-173508"></script>
-<script src="js/keybinds.js?v=20261216-173508"></script>
-<script src="js/tuning.js?v=20261216-173508"></script>
-<script src="js/gunshop.js?v=20261216-173508"></script>
-<script src="js/robbery.js?v=20261216-173508"></script>
-<script src="js/attach.js?v=20261216-173508"></script>
-<script src="js/boerse.js?v=20261216-173508"></script>
-<script src="js/garage.js?v=20261216-173508"></script>
-<script src="js/company.js?v=20261216-173508"></script>
-<script src="js/grass.js?v=20261216-173508"></script>
-<script src="js/record.js?v=20261216-173508"></script>
-<script src="js/postfx.js?v=20261216-173508"></script>
-<script src="js/gfxmenu.js?v=20261216-173508"></script>
-<script src="js/sfx.js?v=20261216-173508"></script>
-<script src="js/voice.js?v=20261216-173508"></script>
-<script src="js/crazy.js?v=20261216-173508"></script>
+<script src="js/charmodel.js?v=20261216-174102"></script>
+<script src="js/ladder.js?v=20261216-174102"></script>
+<script src="js/truck.js?v=20261216-174102"></script>
+<script src="js/vehicles.js?v=20261216-174102"></script>
+<script src="js/net.js?v=20261216-174102"></script><script src="js/boss.js?v=20261216-174102"></script>
+<script src="js/admin.js?v=20261216-174102"></script>
+<script src="js/scope.js?v=20261216-174102"></script>
+<script src="js/ui.js?v=20261216-174102"></script>
+<script src="js/jobs.js?v=20261216-174102"></script>
+<script src="js/gamepad.js?v=20261216-174102"></script>
+<script src="js/ffb.js?v=20261216-174102"></script>
+<script src="js/keybinds.js?v=20261216-174102"></script>
+<script src="js/tuning.js?v=20261216-174102"></script>
+<script src="js/gunshop.js?v=20261216-174102"></script>
+<script src="js/robbery.js?v=20261216-174102"></script>
+<script src="js/attach.js?v=20261216-174102"></script>
+<script src="js/boerse.js?v=20261216-174102"></script>
+<script src="js/garage.js?v=20261216-174102"></script>
+<script src="js/company.js?v=20261216-174102"></script>
+<script src="js/grass.js?v=20261216-174102"></script>
+<script src="js/record.js?v=20261216-174102"></script>
+<script src="js/postfx.js?v=20261216-174102"></script>
+<script src="js/gfxmenu.js?v=20261216-174102"></script>
+<script src="js/sfx.js?v=20261216-174102"></script>
+<script src="js/voice.js?v=20261216-174102"></script>
+<script src="js/crazy.js?v=20261216-174102"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {

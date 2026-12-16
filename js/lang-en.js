@@ -16,7 +16,7 @@ exact: {
 "Beitreten": "Join", "CODE": "CODE", "🛒 Laden ·": "🛒 Shop ·", "🛒 Laden": "🛒 Shop", "📈 Börse": "📈 Stock market", "🎒 Inventar": "🎒 Inventory", "⚙ Optionen": "⚙ Options",
 "Grafik wird geladen …": "Loading graphics …", "Grafik geladen ✓": "Graphics loaded ✓", "Grafik wird vorbereitet …": "Preparing graphics …", "Grafik vorbereitet ✓": "Graphics ready ✓",
 "Antippen = nach Update suchen": "Tap = check for updates",
-"▶ Spielen": "▶ Play", "🔧 Werkstatt": "🔧 Workshop", "🕰️ Versionen": "🕰️ Versions", "SPIELEN": "PLAY", "Spieler": "Player", "Level": "Level",
+"Karte gewählt – sie lädt, wenn du startest.": "Map selected – it loads when you start.", "▶ Spielen": "▶ Play", "🔧 Werkstatt": "🔧 Workshop", "🕰️ Versionen": "🕰️ Versions", "SPIELEN": "PLAY", "Spieler": "Player", "Level": "Level",
 "❔ Steuerung": "❔ Controls", "📰 Neuigkeiten": "📰 News", "NEUIGKEITEN": "NEWS", "Tokio": "Tokyo", "Hafenviertel": "Harbour", "Welt": "World",
 "Große Stadt mit Hochstraße": "Big city with elevated highway", "Klassisch, mit Simson-Crosspark": "Classic, with moped cross park",
 "Riesig: Stadt, Dorf, Wald, Jobs": "Huge: city, village, forest, jobs", "Echtes Dorf an der Zenn": "Real village on the Zenn", "Echtes Wohngebiet in Veitsbronn": "Real housing estate in Veitsbronn",
