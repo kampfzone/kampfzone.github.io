@@ -72,8 +72,8 @@ function updateHUD(dt) {
       $('topScore').textContent = lead ? `Führung: ${lead.name} (${lead.k}/${KILL_LIMIT})  ·  Du: ${mine ? mine.k : 0}` : '';
     }
     const tl = world.timeLeft;
-    $('timer').textContent = tl === undefined ? '' : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
-    $('timer').classList.toggle('urgent', tl !== undefined && tl <= 30);
+    $('timer').textContent = tl === undefined ? '' : tl < 0 ? '∞' : `${Math.floor(tl / 60)}:${String(tl % 60).padStart(2, '0')}`;
+    $('timer').classList.toggle('urgent', tl !== undefined && tl >= 0 && tl <= 30);
     if (!$('board').classList.contains('hidden')) renderBoard();
   }
   drawRadar(dt);

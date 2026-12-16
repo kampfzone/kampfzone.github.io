@@ -269,8 +269,10 @@ function applyDamage(target, dmg, attacker, w, head) {
   checkMatchEnd();
 }
 function teamScore(t) { let s = 0; for (const id in H.players) if (H.players[id].team === t) s += H.players[id].k; return s; }
+const ENDLESS = true;   // Runden enden nie von selbst
 function checkMatchEnd(timeUp) {
   if (H.ended || H.mode === 'boss') return;   // Boss-Modus endet in boss.js
+  if (ENDLESS) return;   // Runden laufen unendlich lange (kein Zeit- oder Kill-Limit)
   let winner = null;
   const ps = Object.values(H.players);
   if (H.mode === 'tdm') {
@@ -557,7 +559,7 @@ setInterval(() => {
   const bs = window.bossHostTick ? bossHostTick(dt, t) : null;
   // Heilung: nach 5 Sekunden ohne Treffer
   for (const id in H.players) { const p = H.players[id]; if (p.alive && p.hp < 100 && t - (p.lastHit || 0) > 5000) p.hp = Math.min(100, p.hp + 25 * dt); }
-  const tl = Math.max(0, Math.round((H.endAt - t) / 1000));
+  const tl = ENDLESS && H.mode !== 'boss' ? -1 : Math.max(0, Math.round((H.endAt - t) / 1000));   // -1 = endlos
   if (tl <= 0 && !H.ended) checkMatchEnd(true);
   world.timeLeft = tl;
   const r2 = n => Math.round(n * 100) / 100;

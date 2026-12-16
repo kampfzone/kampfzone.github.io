@@ -13,7 +13,7 @@
   const depById = id => DEP.find(d => d.id === id);
 
   /* ---------- LKW-Fahrverhalten (Auto-Physik, schwer, langsam, großer Wendekreis) ---------- */
-  CAR_TYPES.truck = { name: 'Sattelzug', info: 'schwer, max. 90 km/h – Q = Auflieger an-/abkuppeln · P = Spedition',
+  CAR_TYPES.truck = { name: 'Sattelzug', info: 'schwer, max. 90 km/h (Tuning bis 160) – Q = Auflieger an-/abkuppeln · P = Spedition',
     p: { m: 8000, a: 1.9, b: 1.9, h: 1.1, Iz: 32000, muF: 0.95, muR: 1.02, BF: 7, BR: 8, P: 300000, Fmax: 24000, drag: 3.6, roll: 900,
       brake: 0.55, maxSteer: 0.5, steerFade: 16, spinCap: 0.5, assist: 2, mw: 420, rev: 25, pull: 3, tc: 0.6 } };
   VK.truck = Object.assign({}, VK.car, { name: 'LKW', back: -1.55, up: 0, r: 1.6, h: 3.6, camD: 14, camH: 4.6, eyeUp: 2.7, eyeF: 0, eyeSide: -0.6,
@@ -26,8 +26,11 @@
   const CO = { founded: false, name: '', color: '#d81e2c', hq: null, garages: {}, trucks: 1, drivers: [], stats: { jobs: 0, km: 0, earned: 0, drv: 0, dmg: 0, late: 0 } };
   try { const s = JSON.parse(localStorage.getItem(CO_KEY) || 'null'); if (s) { Object.assign(CO, s); CO.stats = Object.assign({ jobs: 0, km: 0, earned: 0, drv: 0, dmg: 0, late: 0 }, s.stats || {}); } } catch (e) {}
   const coSave = () => { try { localStorage.setItem(CO_KEY, JSON.stringify(CO)); } catch (e) {} };
-  const PRICE = { found: 2500, garage: 6000, up: [0, 5000, 12000], truck: 4000, hire: 1500 };
-  const SLOTS = [0, 3, 6, 10];   // LKW-Plätze je Garagenstufe
+  const PRICE = { garages: [1000, 15000, 40000, 80000, 150000, 250000], up: [0, 6000, 15000], truck: 4000, hire: 1500 };
+  const garagePrice = () => PRICE.garages[Math.min(PRICE.garages.length - 1, Object.keys(CO.garages).length)];
+  const SLOTS = [0, 2, 4, 6];   // Stellplätze je Garagenstufe
+  // Bauplätze für Garagen (an Gewerbegebieten)
+  const GSPOTS = ({ veitsbronn: ['hof', 'get1', 'bau2', 'fab1', 'fab2', 'sup3'], welt: ['hof', 'get1', 'fab1', 'bau1'] }[MAP_ID] || []).filter(id => DEP.some(d => d.id === id));
   const slots = () => Object.values(CO.garages).reduce((a, l) => a + SLOTS[l], 0);
   const DRV_NAMES = ['Jonas', 'Mia', 'Hakan', 'Lea', 'Uwe', 'Sabine', 'Murat', 'Petra', 'Kevin', 'Anja', 'Dieter', 'Elif', 'Tobias', 'Nadine', 'Bernd', 'Svetlana', 'Ralf', 'Julia'];
   const pay = n => { if (shopState.coins < n) { showMsg(`Zu wenig Coins (${fmt(n)} nötig)`); if (window.sndBeep) sndBeep(220, 0.15, 0.1, 'square'); return false; }
@@ -132,10 +135,18 @@
     m.root.position.set(TR.x, yK + (TR.att >= 0 ? 0 : 0.05), TR.z); m.root.rotation.set(0, TR.yaw, pitch);
     if (moved) { TR.spin += moved / TRK_WHEEL_R; for (const w of m.wheels) w.rotation.z = -TR.spin; }
   }
+  /* ---------- Tuning (pro LKW, gespeichert): Motor-Stufen bis 160 km/h, Bremsen/Reifen wachsen mit ---------- */
+  const TUNE = [ { n: 'Serie', v: 90, P: 1, c: 0 }, { n: 'Stufe 1', v: 105, P: 1.25, c: 3000 }, { n: 'Stufe 2', v: 120, P: 1.5, c: 7000 },
+    { n: 'Stufe 3', v: 140, P: 1.85, c: 14000 }, { n: 'Stufe 4 (ohne Begrenzer)', v: 160, P: 2.3, c: 25000 } ];
+  const TUNE_KEY = 'kz_trktune', TUNED = (() => { try { return JSON.parse(localStorage.getItem(TUNE_KEY)) || {}; } catch (e) { return {}; } })();
+  const tuneOf = i => TUNE[Math.min(TUNE.length - 1, TUNED[i] || 0)];
   function setTruckMass() {   // angehängter Auflieger macht den LKW schwerer (träger, längerer Bremsweg)
     if (!inTruck() || !ride.carK) return;
     const base = CAR_TYPES.truck.p, add = TR.att === ride.v ? TR.mass * 0.55 : 0;
     ride.carK.m = base.m + add; ride.carK.Iz = base.Iz * (1 + add / base.m * 0.8); ride.carK.roll = base.roll * (1 + add / base.m); ride.carK.brake = base.brake * (1 - 0.35 * add / (base.m + add));
+    const t = TUNED[ride.v] || 0, tu = TUNE[t];   // Tuning: mehr Leistung, bessere Bremsen + Reifen
+    ride.carK.P = base.P * tu.P; ride.carK.Fmax = base.Fmax * (1 + (tu.P - 1) * 0.6); ride.carK.brake *= 1 + t * 0.12;
+    ride.carK.muF = base.muF * (1 + t * 0.04); ride.carK.muR = base.muR * (1 + t * 0.04); ride.carK.drag = base.drag * (1 - t * 0.05); ride.carK.rev = base.rev * tu.v / 90 + (t ? 0.6 : 0);
   }
   function trailerTick(dt) {
     if (!TR.mesh) return;
@@ -284,6 +295,13 @@
   function buildGarages() {
     for (const id in garageMeshes) { scene.remove(garageMeshes[id]); delete garageMeshes[id]; }
     if (!CO.founded) return;
+    if (window.KZ_GARAGE) {   // echte begehbare Hallen (garage.js)
+      for (const id in KZ_GARAGE.G) if (!CO.garages[id]) KZ_GARAGE.clear(id);
+      for (const id in CO.garages) { const d = depById(id); if (d) KZ_GARAGE.build(id, d, CO.garages[id], CO); }
+      const hq = CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0];
+      if (hq) KZ_GARAGE.parkTrucks(hq, CO, isTruckV);
+      return;
+    }
     for (const id in CO.garages) {
       const d = depById(id); if (!d) continue;
       const sx = -d.dz, sz = d.dx, px = d.x - sx * 20, pz = d.z - sz * 20, y = groundH(px, pz, 200), lvl = CO.garages[id];
@@ -343,6 +361,7 @@
       const nt = vehicles.find(v => isTruckV(v) && Math.hypot(v.x - me.pos.x, v.z - me.pos.z) < 6);
       if (nt) h = '<b>E</b> in den LKW steigen';
     }
+    if (!h && ride.v < 0 && window.KZ_GARAGE) for (const id in KZ_GARAGE.G) { const p = KZ_GARAGE.G[id].pc; if (Math.hypot(me.pos.x - p.x, me.pos.z - p.z) < 2.2) h = '<b>P</b> 💻 Firmencomputer'; }
     hint.innerHTML = h; hint.style.display = h && running ? '' : 'none';
     if (!JOB || !running) { hud.style.display = 'none'; return; }
     const c = CARGO[JOB.c], a = depById(JOB.a), b = depById(JOB.b), left = JOB.time - (now - JOB.t0) / 1000;
@@ -415,11 +434,11 @@
         Lohn nach Strecke, Gewicht und Fracht. Schaden wird abgezogen, pünktlich = +15 %, verspätet = −25 %${CO.founded ? ', Firmenbonus +10 %' : ' · mit eigener Firma +10 %'}.
         <button data-new="1">🔄 Neue Angebote</button></p>`;
     } else if (!CO.founded) {
-      h += `<h3>Eigene Spedition gründen</h3><p class="note">Mit eigener Firma: Bonus auf jeden Auftrag, Garagen, mehr LKW und Fahrer, die für dich Geld verdienen.</p>
+      h += `<h3>🏠 Erste Garage kaufen = eigene Spedition gründen</h3><p class="note">Ohne Garage keine eigene Firma. Die erste Garage kostet nur ${fmt(PRICE.garages[0])} Coins: echte Halle mit Rolltoren, Stellplätzen für deine LKW und Büro mit Firmencomputer. Mit Firma: +10 % auf jeden Auftrag, mehr LKW, Fahrer, die für dich verdienen.</p>
         <p>Name: <input type="text" id="trkName" maxlength="22" placeholder="z. B. Zenntal-Transporte" value="${esc(CO.name || '')}"></p>
         <p>Logo-Farbe: ${COLORS.map(c => `<span class="sw ${MENU.col === c ? 'on' : ''}" data-col="${c}" style="background:${c}"></span>`).join('')}</p>
-        <p>Firmensitz (erste Garage): <select id="trkHq">${DEP.map(d => `<option value="${d.id}" ${d.type === 'spedition' ? 'selected' : ''}>${T[d.type].icon} ${esc(d.name)} – ${esc(d.town)}</option>`).join('')}</select></p>
-        <p><button class="go" data-found="1">Firma gründen – ${fmt(PRICE.found)} Coins</button></p>`;
+        <p>Garage bauen bei: <select id="trkHq">${GSPOTS.map(id => depById(id)).map(d => `<option value="${d.id}">${esc(d.town)} – bei ${esc(d.name)}</option>`).join('')}</select></p>
+        <p><button class="go" data-found="1">Garage kaufen + Firma gründen – ${fmt(PRICE.garages[0])} Coins</button></p>`;
     } else {
       const S = CO.stats, idle = CO.trucks - 1 - CO.drivers.length;
       h += `<div class="cards"><div class="card"><div class="n">${fmt(Math.floor(shopState.coins))}</div><div class="l">Geld (Coins)</div></div>
@@ -436,12 +455,19 @@
         h += `<tr><td>${esc(d.name)} <span class="note">${esc(d.town)}${id === CO.hq ? ' · Firmensitz' : ''}</span></td><td>${'★'.repeat(l)}${'☆'.repeat(3 - l)}</td><td>${SLOTS[l]}</td>
           <td class="r">${l < 3 ? `<button data-up="${id}">Ausbauen – ${fmt(PRICE.up[l])}</button>` : 'max.'}</td></tr>`;
       }
-      const free = DEP.filter(d => !CO.garages[d.id]);
-      h += `</table><p><select id="trkGar">${free.map(d => `<option value="${d.id}">${esc(d.name)} – ${esc(d.town)}</option>`).join('')}</select>
-        <button data-gar="1" ${free.length ? '' : 'disabled'}>Garage kaufen – ${fmt(PRICE.garage)}</button></p>`;
+      const free = GSPOTS.filter(id => !CO.garages[id]).map(depById);
+      h += `</table><p><select id="trkGar">${free.map(d => `<option value="${d.id}">${esc(d.town)} – bei ${esc(d.name)}</option>`).join('')}</select>
+        <button data-gar="1" ${free.length ? '' : 'disabled'}>Neue Garage kaufen – ${fmt(garagePrice())}</button> <button data-navg="1">📍 Navi zur Garage</button></p>`;
       h += `<h3>🚛 LKW</h3><p>${CO.trucks} LKW (1 fährst du selbst, ${CO.drivers.length} mit Fahrer, ${Math.max(0, idle)} frei) ·
         <button data-truck="1" ${CO.trucks >= slots() ? 'disabled' : ''}>LKW kaufen – ${fmt(PRICE.truck)}</button>
         ${CO.trucks >= slots() ? '<span class="note">Garage voll – ausbauen oder neue kaufen</span>' : ''}</p>`;
+      h += `<h3>🔧 Tuning</h3><p class="note">Mehr Motorleistung und höhere Höchstgeschwindigkeit, Bremsen und Reifen werden mit verbessert. Stufe 4: bis 160 km/h.</p><table>`;
+      vehicles.filter(isTruckV).forEach((v, n) => {
+        const l = TUNED[v.i] || 0, nx = TUNE[l + 1];
+        h += `<tr><td>🚛 LKW ${n + 1}${v.i === ride.v ? ' <span class="note">(fährst du gerade)</span>' : ''}</td><td>${TUNE[l].n} · max. ${TUNE[l].v} km/h</td>
+          <td class="r">${nx ? `<button data-tune="${v.i}">${nx.n} → ${nx.v} km/h – ${fmt(nx.c)}</button>` : 'max.'}</td></tr>`;
+      });
+      h += `</table>`;
       h += `<h3>👷 Fahrer</h3><p class="note">Fahrer brauchen einen freien LKW und verdienen dir laufend Coins, solange du spielst. Mit der Zeit werden sie besser.</p>
         <table><tr><th>Name</th><th>Können</th><th class="r">km</th><th class="r">verdient</th><th></th></tr>`;
       CO.drivers.forEach((d, k) => h += `<tr><td>${esc(d.n)}</td><td>${'★'.repeat(Math.floor(d.skill))}${'☆'.repeat(6 - Math.floor(d.skill))}</td><td class="r">${Math.round(d.km)}</td>
@@ -453,10 +479,10 @@
   }
   function onClick(e) {
     if (e.target === MENU.el) { closeMenu(); return; }
-    const b = e.target.closest('[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
+    const b = e.target.closest('[data-tune],[data-navg],[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
     if (!b) return; const D = b.dataset;
     if (window.sndClick) sndClick(0.03, 2.2);
-    if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
+    if (D.tune) { const i = +D.tune, l = TUNED[i] || 0, nx = TUNE[l + 1]; if (nx && pay(nx.c)) { TUNED[i] = l + 1; localStorage.setItem(TUNE_KEY, JSON.stringify(TUNED)); if (ride.v === i) setTruckMass(); showMsg('🔧 LKW getunt: ' + nx.n + ' – max. ' + nx.v + ' km/h'); render(); } } else if (D.navg) { const g = window.KZ_GARAGE && KZ_GARAGE.G[CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0]]; if (g) { navSet(g.entry.x, g.entry.z); closeMenu(); showMsg('📍 Navi zur Garage gesetzt'); } } else if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
     else if (D.x) closeMenu();
     else if (D.acc !== undefined) acceptJob(MKT.offers[+D.acc]);
     else if (D.cancel) { cancelJob(); render(); }
@@ -465,11 +491,11 @@
     else if (D.found) {
       const name = (($id('trkName') || {}).value || '').trim();
       if (name.length < 2) { showMsg('Bitte einen Firmennamen eingeben'); return; }
-      if (!pay(PRICE.found)) return;
+      if (!pay(PRICE.garages[0])) return;
       Object.assign(CO, { founded: true, name, color: MENU.col, hq: $id('trkHq').value, garages: { [$id('trkHq').value]: 1 }, trucks: 1, drivers: [] });
       coSave(); paintTrucks(); buildGarages(); showMsg(`🏢 ${name} gegründet!`); render();
     } else if (D.up) { const l = CO.garages[D.up]; if (l < 3 && pay(PRICE.up[l])) { CO.garages[D.up] = l + 1; coSave(); buildGarages(); render(); } }
-    else if (D.gar) { const id = $id('trkGar').value; if (id && pay(PRICE.garage)) { CO.garages[id] = 1; coSave(); buildGarages(); showMsg(`🏠 Garage gekauft: ${depById(id).name}`); render(); } }
+    else if (D.gar) { const id = $id('trkGar').value; if (id && pay(garagePrice())) { CO.garages[id] = 1; coSave(); buildGarages(); showMsg(`🏠 Garage gekauft: ${depById(id).name}`); render(); } }
     else if (D.truck) { if (CO.trucks < slots() && pay(PRICE.truck)) { CO.trucks++; coSave(); render(); } }
     else if (D.hire) {
       if (CO.trucks - 1 - CO.drivers.length <= 0 || !pay(PRICE.hire)) return;
@@ -515,7 +541,12 @@
   (function loop() {
     requestAnimationFrame(loop);
     const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
-    try { for (const v of vehicles) if (v.mesh.swSpin) v.mesh.swSpin.rotation.x = v.i === ride.v ? -(ride.steerS || 0) * 2.4 : 0;   // Lenkrad dreht mit
+    try { if (window.KZ_GARAGE) KZ_GARAGE.tick(dt);
+      if (inTruck()) {   // Tempobegrenzer je Tuning-Stufe
+        const vm = tuneOf(ride.v).v / 3.6, sp = Math.hypot(ride.cvx || 0, ride.cvz || 0);
+        if (sp > vm) { const k = Math.max(vm / sp, 1 - dt * 1.5); ride.cvx *= k; ride.cvz *= k; }
+      }
+      for (const v of vehicles) if (v.mesh.swSpin) v.mesh.swSpin.rotation.x = v.i === ride.v ? -(ride.steerS || 0) * 2.4 : 0;   // Lenkrad dreht mit
       trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = false; } hudTick(); }
     catch (e) { if (!loop.err) { loop.err = 1; console.error('Spedition:', e); } }
   })();
