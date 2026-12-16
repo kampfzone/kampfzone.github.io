@@ -67,6 +67,8 @@
     const g = G[id]; if (!g) return;
     scene.remove(g.group); g.group.traverse(o => { if (o.geometry) o.geometry.dispose(); });
     for (const b of g.cols) gDel(b); for (const dr of g.doors) if (dr.colOn) gDel(dr.col);
+    if (g.ramp) { const i = RAMPS.indexOf(g.ramp); if (i >= 0) RAMPS.splice(i, 1); }
+    if (g.rampMesh) { scene.remove(g.rampMesh); g.rampMesh.geometry.dispose(); }
     delete G[id];
   }
   const signTex = (name, color) => {
@@ -91,12 +93,17 @@
       if (col) { const b = { min: { x: x0, y: ya, z: z0 }, max: { x: x1, y: yb, z: z1 } }; gAdd(b); cols.push(b); }
       return m;
     };
-    const D2 = DEPTH / 2, T = 0.3, gy = (u, v) => { const [x, z] = W2(u, v); return groundH(x, z, S.hi + 1); };
+    const D2 = DEPTH / 2, T = 0.3, F = S.hi + 0.3, gy = () => F;   // F = ebener Hallenboden (Betonfundament über dem höchsten Geländepunkt)
+    // Fundament + Auffahrt vor den Toren als Rampe (groundH kennt sie → Spieler, LKW und Auflieger stehen genau auf dem Boden)
+    const RL = 4.5, Lc = typeof liftH === 'function' ? liftH(cx, cz) : 0, [rx, rz] = W2(D2 + T + RL, 0);
+    const g0 = Math.max(0, groundH(rx, rz, S.hi + 1) - y0), nRamps = RAMPS.length, nKids = scene.children.length;
+    addRamp(rx, rz, Math.atan2(-U[1], -U[0]), W + 2 * T + 0.2, [[0, g0], [RL, F - y0], [RL + DEPTH + 2 * T, F - y0]], MAT.floor, 3, y0 - Lc);
+    const ramp = RAMPS.length > nRamps ? RAMPS[RAMPS.length - 1] : null, rampMesh = scene.children.length > nKids ? scene.children[scene.children.length - 1] : null;
     // Wände: hinten, links, rechts; vorne Pfeiler zwischen den Toren + Sturz über den Toren
     box(-D2 - T, -D2, -W / 2 - T, W / 2 + T, y0, yTop, MAT.wall);
     box(-D2, D2, -W / 2 - T, -W / 2, y0, yTop, MAT.wall);
     box(-D2, D2, W / 2, W / 2 + T, y0, yTop, MAT.wall);
-    const doorW = BAY - 0.8, doorH = 5.2, doorY = S.hi + 0.02;
+    const doorW = BAY - 0.8, doorH = 5.2, doorY = F;
     const doors = [], bayList = [];
     for (let k = 0; k <= bays; k++) {   // Pfeiler
       const vEdge = -W / 2 + k * BAY;
@@ -110,10 +117,6 @@
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(Math.min(W - 2, 26), 1.6), new THREE.MeshStandardMaterial({ map: signTex(CO.name, CO.color) }));
     { const [x, z] = W2(D2 + T + 0.02, -W / 2 + bays * BAY / 2); sg.position.set(x, doorY + doorH + 0.9, z); sg.rotation.y = Math.atan2(U[0], U[1]); group.add(sg); }
     // Boden (folgt dem Gelände), gelbe Stellplatz-Linien, Deckenlichter
-    const fg = new THREE.PlaneGeometry(DEPTH, W, Math.ceil(DEPTH / 2), Math.ceil(W / 2)); fg.rotateX(-Math.PI / 2);
-    const pos = fg.attributes.position;
-    for (let i = 0; i < pos.count; i++) { const u = pos.getX(i), v = -pos.getZ(i), [x, z] = W2(u, v); pos.setXYZ(i, x, groundH(x, z, S.hi + 1) + 0.05, z); }
-    fg.computeVertexNormals(); const floor = new THREE.Mesh(fg, MAT.floor); floor.receiveShadow = true; group.add(floor);
     for (let k = 0; k <= bays; k++) { const v = -W / 2 + k * BAY; box(-D2 + 2, D2 - 1, v - 0.06, v + 0.06, gy(0, v) + 0.06, gy(0, v) + 0.08, MAT.line, false); }
     for (let k = 0; k < bays; k++) for (const u of [-6, 4]) box(u - 1.2, u + 1.2, -W / 2 + k * BAY + BAY / 2 - 0.25, -W / 2 + k * BAY + BAY / 2 + 0.25, yTop - 0.12, yTop - 0.02, MAT.lamp, false);
     // Rolltore (je Stellplatz eins)
@@ -152,7 +155,7 @@
     // Werkbank + Reifenstapel an der Rückwand der Halle
     { const wv = -W / 2 + 1.5, wy = fy(-D2 + 0.8, wv); box(-D2 + 0.2, -D2 + 1.2, wv - 1, wv + 1, wy, wy + 0.9, MAT.wood); }
     const [ex, ez] = W2(D2 + 3, -W / 2 + bays * BAY / 2);
-    return G[id] = { id, group, cols, doors, bays: bayList, pc: { x: pcx, z: pcz }, entry: { x: ex, z: ez }, site: S };
+    return G[id] = { id, ramp, rampMesh, group, cols, doors, bays: bayList, pc: { x: pcx, z: pcz }, entry: { x: ex, z: ez }, site: S };
   }
   // Tore öffnen sich, wenn du (oder dein LKW) davor bist; zu = Kollision
   function tick(dt) {

@@ -57,6 +57,12 @@
     { n: 'Holzbretter', t: 20, r: 1.0, tr: 'flat', src: ['saegewerk'], dst: ['baustoff', 'fabrik'] },
     { n: 'Dünger', t: 19, r: 0.9, tr: 'box', src: ['biogas', 'fabrik'], dst: ['bauer'] },
     { n: 'Paletten (leer)', t: 6, r: 0.75, tr: 'flat', src: ['supermarkt', 'getraenke'], dst: ['fabrik', 'saegewerk'] },
+    { n: 'Pakete', t: 9, r: 1.25, tr: 'box', src: ['spedition'], dst: ['supermarkt', 'tankstelle', 'fabrik', 'baustoff'] },
+    { n: 'Möbel', t: 10, r: 1.3, tr: 'box', src: ['saegewerk', 'fabrik'], dst: ['spedition', 'supermarkt'] },
+    { n: 'Kies und Sand', t: 26, r: 0.85, tr: 'flat', src: ['baustoff'], dst: ['bauer', 'fabrik', 'biogas'] },
+    { n: 'Heu', t: 12, r: 0.8, tr: 'flat', src: ['bauer'], dst: ['bauer', 'biogas'] },
+    { n: 'Rundholz', t: 24, r: 1.0, tr: 'flat', src: ['bauer'], dst: ['saegewerk'] },
+    { n: 'Heizöl', t: 22, r: 1.4, tr: 'tank', src: ['tankstelle'], dst: ['bauer', 'supermarkt'] },
   ];
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const MKT = { offers: [], t: 0 };
@@ -229,17 +235,17 @@
       if (sp > 1.5) { showMsg('Erst anhalten, dann abkuppeln'); return; }
       if (JOB && JOB.phase === 'deliver') {
         const b = depById(JOB.b);
-        if (Math.hypot(TR.x - b.x, TR.z - b.z) < 30) { TR.att = -1; deliver(); return; }
+        if (Math.hypot(TR.x - b.x, TR.z - b.z) < 45) { TR.att = -1; deliver(); return; }
       }
-      TR.att = -1; setTruckMass(); if (window.sndClick) sndClick(0.06, 0.9); showMsg('Auflieger abgekuppelt');
+      TR.att = -1; TR.noAuto = true; setTruckMass(); if (window.sndClick) sndClick(0.06, 0.9); showMsg('Auflieger abgekuppelt');
       if (JOB && JOB.phase === 'deliver') showMsg('Auflieger abgestellt – das ist noch nicht das Ziel!');
       return;
     }
     if (!TR.mesh || !JOB) { showMsg('Kein Auflieger – P = Frachtmarkt'); return; }
     const h = hitchOf(vehicles[ride.v]), d = Math.hypot(h.x - TR.x, h.z - TR.z);
     const rel = Math.abs(Math.atan2(Math.sin(TR.yaw - h.yaw), Math.cos(TR.yaw - h.yaw)));
-    if (d > 3.2) { showMsg(d < 25 ? `Rückwärts an den Auflieger ranfahren (noch ${d.toFixed(1)} m)` : 'Kein Auflieger in der Nähe'); return; }
-    if (rel > 0.9) { showMsg('Zu schräg – gerader ansetzen'); return; }
+    if (d > 4.5) { showMsg(d < 25 ? `Rückwärts an den Auflieger ranfahren (noch ${d.toFixed(1)} m)` : 'Kein Auflieger in der Nähe'); return; }
+    if (rel > 1.2) { showMsg('Zu schräg – gerader ansetzen'); return; }
     if (sp > 1.5) { showMsg('Langsamer – erst fast anhalten'); return; }
     TR.att = ride.v; setTruckMass();
     if (window.sndThud) sndThud(0.5);
@@ -290,6 +296,8 @@
   RING.rotation.x = Math.PI / 2; RING.visible = false; scene.add(RING);
   const BEAM = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 90, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0x37c8ff, transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
   BEAM.visible = false; scene.add(BEAM);
+  const ZONE = new THREE.Mesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3dff7a, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4 }));
+  ZONE.visible = false; scene.add(ZONE);
   // eigene Garagen: Halle in Firmenfarbe mit Firmenname
   const garageMeshes = {};
   function buildGarages() {
@@ -353,10 +361,15 @@
     // Hinweis: am Auflieger / im Ziel
     let h = '';
     if (inTruck() && TR.mesh) {
-      const v = vehicles[ride.v], hh = hitchOf(v), d = Math.hypot(hh.x - TR.x, hh.z - TR.z);
+      const v = vehicles[ride.v], hh = hitchOf(v), d = Math.hypot(hh.x - TR.x, hh.z - TR.z), sp = Math.hypot(ride.cvx || 0, ride.cvz || 0);
       if (TR.att === ride.v) {
-        if (JOB && JOB.phase === 'deliver') { const b = depById(JOB.b); if (Math.hypot(TR.x - b.x, TR.z - b.z) < 30) h = '<b>Q</b> abkuppeln = Fracht abliefern'; }
-      } else if (JOB && TR.att < 0 && d < 25) h = d < 3.2 ? '<b>Q</b> ankuppeln' : `Rückwärts an den Auflieger ranfahren · ${d.toFixed(1)} m`;
+        if (JOB && JOB.phase === 'deliver') { const b = depById(JOB.b), db = Math.hypot(TR.x - b.x, TR.z - b.z);
+          if (db < 45) { h = '🏁 Im Ziel: <b>anhalten</b> = automatisch abliefern (oder <b>Q</b>)'; if (sp < 0.8) { JOB.stopT = (JOB.stopT || 0) + 0.2; if (JOB.stopT >= 1.5) { TR.att = -1; deliver(); return; } } else JOB.stopT = 0; } }
+      } else if (JOB && TR.att < 0 && d < 25) {
+        const rel = Math.abs(Math.atan2(Math.sin(TR.yaw - hh.yaw), Math.cos(TR.yaw - hh.yaw))), ok = rel < 1.2;
+        h = d < 4.5 ? (ok ? (sp < 1.5 ? '<b>Q</b> ankuppeln' : 'Langsamer – dann <b>Q</b>') : 'Zu schräg – gerader ansetzen') : `Rückwärts (S) an den Auflieger · ${d.toFixed(1)} m · ${ok ? '✓ gerade' : '↺ zu schräg'}`;
+        if (TR.noAuto) { if (d > 6) TR.noAuto = false; } else if (d < 2.6 && rel < 0.8 && sp < 2) { couplePress(); return; }   // automatisch ankuppeln (Tastatur-freundlich)
+      }
     } else if (!inTruck() && JOB && ride.v < 0 && seat.v < 0) {
       const nt = vehicles.find(v => isTruckV(v) && Math.hypot(v.x - me.pos.x, v.z - me.pos.z) < 6);
       if (nt) h = '<b>E</b> in den LKW steigen';
@@ -372,9 +385,11 @@
       <span class="s">💰 ${fmt(JOB.reward)} Coins · J = abbrechen</span>`;
     hud.style.display = '';
     // Zielring + Lichtsäule (Navi ging beim Ankommen aus → wieder setzen, solange weit weg)
-    RING.visible = BEAM.visible = true;
+    RING.visible = BEAM.visible = ZONE.visible = true;
+    const zr = JOB.phase === 'pickup' ? 7 : 22; ZONE.scale.setScalar(zr); ZONE.material.opacity = 0.22 + 0.12 * Math.sin(now / 300);
+    ZONE.material.color.setHex(JOB.phase === 'pickup' ? 0x37c8ff : 0x3dff7a); RING.material.color.setHex(JOB.phase === 'pickup' ? 0x37c8ff : 0x3dff7a);
     const gy = groundH(tgt.x, tgt.z, 300);
-    RING.position.set(tgt.x, gy + 0.3, tgt.z); RING.scale.setScalar(JOB.phase === 'pickup' ? 0.35 : 1);
+    RING.position.set(tgt.x, gy + 0.3, tgt.z); RING.scale.setScalar(zr / 12); ZONE.position.set(tgt.x, gy + 0.12, tgt.z);
     BEAM.position.set(tgt.x, gy + 45, tgt.z);
     if (window.NAV && !NAV.tgt && dd > 60) navSet(tgt.x, tgt.z);
   }
@@ -422,15 +437,15 @@
         const c = CARGO[JOB.c];
         h += `<p>Aktueller Auftrag: <b>${esc(c.n)}</b> (${JOB.t} t) · ${esc(depById(JOB.a).name)} → ${esc(depById(JOB.b).name)} · <span class="pay">${fmt(JOB.reward)} Coins</span> <button data-cancel="1">Abbrechen</button></p>`;
       }
-      h += `<table><tr><th>Fracht</th><th>Von</th><th>Nach</th><th class="r">Strecke</th><th class="r">Zeit</th><th class="r">Lohn</th><th></th></tr>`;
+      h += `<table><tr><th>Fracht</th><th>Von</th><th>Nach</th><th class="r">bis Abholung</th><th class="r">Strecke</th><th class="r">Zeit</th><th class="r">Lohn</th><th></th></tr>`;
       MKT.offers.forEach((o, k) => {
         const c = CARGO[o.c], a = depById(o.a), b = depById(o.b);
         h += `<tr><td>${{ box: '📦', tank: '🛢️', flat: '🪵' }[c.tr]} <b>${esc(c.n)}</b><br><span class="note">${o.t} t</span></td>
           <td>${T[a.type].icon} ${esc(a.name)}<br><span class="note">${esc(a.town)}</span></td><td>${T[b.type].icon} ${esc(b.name)}<br><span class="note">${esc(b.town)}</span></td>
-          <td class="r">${(o.m / 1000).toFixed(1)} km</td><td class="r">${mmss(o.time)}</td><td class="r pay">${fmt(o.reward)}</td>
+          <td class="r note">${(dist(me.pos, a) / 1000).toFixed(1)} km</td><td class="r">${(o.m / 1000).toFixed(1)} km</td><td class="r">${mmss(o.time)}</td><td class="r pay">${fmt(o.reward)}</td>
           <td class="r"><button class="go" data-acc="${k}" ${JOB ? 'disabled' : ''}>Annehmen</button></td></tr>`;
       });
-      h += `</table><p class="note">So geht's: LKW am Fuhrhof nehmen (E) · Navi führt zum Auflieger · rückwärts ranfahren, <b>Q</b> = ankuppeln · im Zielbereich anhalten, <b>Q</b> = abliefern.<br>
+      h += `</table><p class="note">So geht's: ① Annehmen – das Navi führt zum Auflieger (blaue Zone) · ② rückwärts ranfahren, nah genug kuppelt er automatisch an (oder <b>Q</b>) · ③ Navi zum Ziel (grüne Zone 🏁) · ④ dort anhalten = automatisch abliefern.<br>
         Lohn nach Strecke, Gewicht und Fracht. Schaden wird abgezogen, pünktlich = +15 %, verspätet = −25 %${CO.founded ? ', Firmenbonus +10 %' : ' · mit eigener Firma +10 %'}.
         <button data-new="1">🔄 Neue Angebote</button></p>`;
     } else if (!CO.founded) {
@@ -522,6 +537,7 @@
       g.font = `${big ? 18 : 9}px sans-serif`; g.fillText('🚛', q[0], q[1] + (big ? 5 : 3));
       if (big) lab('LKW', q[0], q[1] - 18, '#ffcc33');
     }
+    if (JOB && JOB.phase === 'deliver') { const b = depById(JOB.b), q = P(b.x, b.z); if (q) { g.fillStyle = '#3dff7a'; g.beginPath(); g.arc(q[0], q[1], big ? 16 : 7, 0, 7); g.fill(); g.font = `px sans-serif`; g.fillText('🏁', q[0], q[1] + (big ? 6 : 3)); if (big) lab('Ziel: ' + b.name, q[0], q[1] - 20, '#3dff7a'); } }
     if (TR.mesh && TR.att < 0) { const q = P(TR.x, TR.z); if (q) { g.font = `${big ? fs : 11}px sans-serif`; g.fillText('📦', q[0], q[1] + 4); if (big) lab('Auflieger', q[0], q[1] - 12, '#37c8ff'); } }
   };
   function navToTruck() {
@@ -547,7 +563,7 @@
         if (sp > vm) { const k = Math.max(vm / sp, 1 - dt * 1.5); ride.cvx *= k; ride.cvz *= k; }
       }
       for (const v of vehicles) if (v.mesh.swSpin) v.mesh.swSpin.rotation.x = v.i === ride.v ? -(ride.steerS || 0) * 2.4 : 0;   // Lenkrad dreht mit
-      trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = false; } hudTick(); }
+      trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = ZONE.visible = false; } hudTick(); }
     catch (e) { if (!loop.err) { loop.err = 1; console.error('Spedition:', e); } }
   })();
   window.KZ_TRUCK = { CO, TR, MKT, get job() { return JOB; }, genOffers, acceptJob, couplePress, depots: DEP };
