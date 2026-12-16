@@ -153,7 +153,7 @@
   }
   /* ---------- Polizei: illegal getunte LKW (Stufe 3/4) zu schnell → Blitzer / Streife → Verfolgung ---------- */
   const COPS = { cams: [], t: 0, stopT: 0, on: false, flashT: 0 };
-  { const st = (window.MAP_STREETS || []).filter(s => Math.max(s[2] - s[0], s[3] - s[1]) > 60), n = Math.min(8, Math.max(3, st.length / 40 | 0));
+  try { const st = (window.MAP_STREETS || []).filter(s => Array.isArray(s) && Math.max(s[2] - s[0], s[3] - s[1]) > 30), n = st.length ? Math.min(8, Math.max(3, st.length / 40 | 0)) : 0;
     const POLE = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 }), BOX = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.5 }), LENS = new THREE.MeshBasicMaterial({ color: 0x222831 });
     for (let k = 0; k < n * 5 && COPS.cams.length < n; k++) {
       const [x0, z0, x1, z1] = st[Math.random() * st.length | 0], alongX = x1 - x0 > z1 - z0;
@@ -166,7 +166,7 @@
       const fl = new THREE.PointLight(0xffffff, 0, 30); fl.position.y = 3.3; g.add(fl);
       scene.add(g); COPS.cams.push({ x, z, fl, last: 0 });
     }
-  }
+} catch (e) { console.warn('Blitzer:', e); }
   function copsTick(dt) {
     const now = performance.now();
     for (const c of COPS.cams) if (c.fl.intensity > 0) c.fl.intensity = Math.max(0, c.fl.intensity - dt * 20);
