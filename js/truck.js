@@ -33,7 +33,7 @@ function makeTruck(i) {
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
   const P = [
     B(6.6, 0.32, 1.0, TRK_DARK, -0.35, 0.95, 0),                       // Rahmen
-    B(1.95, 1.4, 2.45, paint, 1.95, 1.8, 0), B(1.95, 0.2, 2.45, paint, 1.95, 3.55, 0), B(0.1, 0.95, 2.45, paint, 0.98, 2.97, 0),   // Fahrerhaus (oben offen für die Scheiben)
+    B(1.95, 0.4, 2.45, paint, 1.95, 1.3, 0), B(0.1, 1.0, 2.45, paint, 2.875, 2.0, 0), B(0.1, 1.0, 2.45, paint, 1.025, 2.0, 0), B(1.95, 0.2, 2.45, paint, 1.95, 3.55, 0), B(0.1, 0.95, 2.45, paint, 0.98, 2.97, 0),   // Fahrerhaus (oben offen für die Scheiben)
     B(1.5, 0.55, 2.35, paint, 1.62, 3.9, 0),                            // Dachspoiler
     B(0.06, 1.0, 2.2, TRK_GLASS, 2.94, 2.95, 0, 0, 0, 0.08),            // Frontscheibe
     B(0.05, 0.85, 1.5, TRK_DARK, 2.94, 1.75, 0),                        // Kühlergrill
@@ -46,9 +46,10 @@ function makeTruck(i) {
     B(0.4, 0.12, 0.8, TRK_ORANGE, 1.9, 4.2, 0),                         // Rundumleuchte-Balken
   ];
   for (const s of [-1, 1]) P.push(
+    B(1.95, 1.0, 0.08, paint, 1.95, 2.0, s * 1.185),                    // Türen (innen hohl, sonst steckt das Lenkrad im Klotz)
     B(0.05, 0.22, 0.5, TRK_LAMP, 2.99, 1.2, s * 0.85),                  // Scheinwerfer
     B(0.95, 0.9, 0.03, TRK_GLASS, 2.35, 2.97, s * 1.215), B(0.9, 0.95, 0.06, paint, 1.4, 2.97, s * 1.2), B(0.1, 0.95, 0.12, paint, 2.88, 2.97, s * 1.17),   // Seitenfenster, Seitenwand hinten, A-Säule
-    B(0.07, 0.55, 0.16, TRK_DARK, 2.75, 2.95, s * 1.5), B(0.6, 0.04, 0.04, TRK_DARK, 2.55, 3.15, s * 1.38),   // Spiegel
+    B(0.06, 0.64, 0.4, TRK_DARK, 2.76, 2.95, s * 1.5, 0, -s * 0.35, 0), B(0.6, 0.04, 0.04, TRK_DARK, 2.55, 3.15, s * 1.38),   // Spiegel
     B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.78, s * 1.12), B(0.5, 0.06, 0.32, TRK_DARK, 1.85, 0.42, s * 1.12),   // Trittstufen
     B(1.3, 0.12, 0.45, TRK_DARK, 1.9, 1.12, s * 1.03),                  // Kotflügel vorne
     { geo: new THREE.CylinderGeometry(0.33, 0.33, 1.25, 16), mat: TRK_CHROME, p: [0.0, 0.75, s * 0.92], r: [0, 0, Math.PI / 2] },   // Tanks
@@ -57,16 +58,17 @@ function makeTruck(i) {
   paint.side = THREE.DoubleSide;
   const IN = new THREE.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.8 }), SEAT = new THREE.MeshStandardMaterial({ color: 0x22252a, roughness: 0.9 });
   P.push(B(0.45, 0.4, 2.3, IN, 2.68, 2.3, 0), B(0.25, 0.05, 2.3, TRK_DARK, 2.5, 2.5, 0),               // Armaturenbrett
-    B(0.04, 0.16, 0.45, TRK_LAMP, 2.46, 2.56, -0.6),                                                   // Tacho-Display
-    B(0.05, 2.3, 2.35, IN, 1.0, 2.4, 0), B(1.8, 0.05, 2.35, IN, 1.95, 3.6, 0), B(1.9, 0.06, 2.35, IN, 1.95, 1.5, 0),
+    B(0.06, 0.25, 0.6, TRK_DARK, 2.54, 2.68, -0.6), B(0.14, 0.02, 0.6, TRK_DARK, 2.48, 2.81, -0.6),    // Gehäuse + Blende fürs Kombi-Instrument (cockpit.js)
+    B(0.04, 1.95, 2.3, IN, 1.1, 2.46, 0), B(1.8, 0.04, 2.35, IN, 1.95, 3.43, 0), B(1.8, 0.06, 2.3, IN, 1.95, 1.5, 0), B(0.1, 0.7, 2.3, IN, 2.78, 1.85, 0),
+    B(1.75, 0.96, 0.03, IN, 1.95, 1.99, -1.13), B(1.75, 0.96, 0.03, IN, 1.95, 1.99, 1.13), B(0.7, 0.08, 0.1, SEAT, 1.95, 2.3, -1.08), B(0.7, 0.08, 0.1, SEAT, 1.95, 2.3, 1.08),   // Türverkleidung + Armlehnen
     B(0.6, 0.15, 0.6, SEAT, 1.75, 1.85, -0.6), B(0.15, 0.8, 0.6, SEAT, 1.42, 2.3, -0.6), B(0.6, 0.15, 0.6, SEAT, 1.75, 1.85, 0.6), B(0.15, 0.8, 0.6, SEAT, 1.42, 2.3, 0.6));
   const bodyG = partsToGroup(P, true); root.add(bodyG);
   // Lenkrad (dreht sich mit, company.js)
-  const swheel = new THREE.Group(); swheel.position.set(2.3, 2.5, -0.6); swheel.rotation.z = 0.55;
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.025, 8, 28), TRK_DARK); ring.rotation.y = Math.PI / 2; swheel.add(ring);
+  const swheel = new THREE.Group(); swheel.position.set(2.2, 2.38, -0.6); swheel.rotation.z = -0.5;   // oben vom Fahrer weg geneigt
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.02, 10, 44), TRK_DARK); ring.rotation.y = Math.PI / 2; swheel.add(ring);
   const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.46), TRK_DARK); swheel.add(spoke);
   const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.04), TRK_DARK); spoke2.position.y = -0.11; swheel.add(spoke2);
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 8), TRK_DARK); col.rotation.z = Math.PI / 2; col.position.x = 0.25; swheel.add(col);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.5, 10), TRK_DARK); col.rotation.z = Math.PI / 2; col.position.x = 0.25; swheel.add(col);
   const swSpin = new THREE.Group(); swSpin.add(ring, spoke, spoke2); swheel.add(swSpin);
   root.add(swheel);
   const spinners = [], fronts = [];
@@ -75,9 +77,10 @@ function makeTruck(i) {
     const spin = new THREE.Group(); spin.add(trkWheel(dual)); pivot.add(spin);
     spinners.push(spin); if (wx > 0) fronts.push(pivot);
   }
+  const CP = window.cockpitParts ? cockpitParts(root) : {};   // Instrument + Spiegel
   scene.add(root);
   const dummy = new THREE.Group();
-  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, swSpin, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
+  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, swSpin, dash: CP.dash, mirs: CP.mirs, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
 }
 
 /* ---------- Depots: Firmen, bei denen Fracht abgeholt / abgeliefert wird ----------
@@ -164,10 +167,9 @@ window.TRUCK_DEPOTS = [];
   const kindOf = () => ride.ctype === 'truck' ? 'truck' : 'car';
   addEventListener('keydown', e => {
     if (e.code !== 'KeyC' || e.repeat || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
-    if (typeof ride === 'undefined' || ride.v < 0 || ride.kind !== 'car') return;
-    ride.ego = !ride.ego; pref[kindOf()] = ride.ego; try { localStorage.setItem(EGO_KEY, JSON.stringify(pref)); } catch (err) {}
-    showMsg(ride.ego ? '👁️ Ego-Ansicht (C = zurück)' : '🎥 Ansicht von hinten (C = Ego)');
+    if (window.egoToggle) egoToggle();   // cockpit.js
   });
+  window.egoSave = () => { pref[kindOf()] = ride.ego; try { localStorage.setItem(EGO_KEY, JSON.stringify(pref)); } catch (err) {} };
   // beim Einsteigen die zuletzt gewählte Ansicht übernehmen
   addEventListener('load', () => {
     const sr = window.startRide; if (!sr) return;

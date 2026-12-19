@@ -652,6 +652,7 @@ function frame(t) {
   }
   updateEffects(dt);
   updateVehicles(dt);
+  if (window.egoCam) egoCam(dt);   // Ego-Ansicht: Kamera fest im Führerhaus (cockpit.js) – nach dem Bewegen der Fahrzeuge
   updateAtmosphere(dt);
   if (window.grassTick) grassTick(dt);       // stehendes Gras um den Spieler (grass.js) – nach dem Bewegen, damit es zur Kamera passt
   // Umgebungsgeräusche (Wind, Vögel, Stadtrauschen) sind aus – sie klangen wie ein ständiges Rauschen/Quietschen

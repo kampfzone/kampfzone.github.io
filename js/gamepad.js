@@ -415,7 +415,8 @@ function padGame(gp, pressed, released, dt) {
   if (on('fire')) { me.trigger = true; me.firedPress = false; } else if (off('fire')) me.trigger = false;
   if (on('aim')) { me.scoped = true; if (me.alive && PCFG.assist) padAimSnap(); } else if (off('aim')) me.scoped = false;
   if (on('jump')) keys.Space = keys.Handbrake = true; else if (off('jump')) keys.Space = keys.Handbrake = false;   // Sprung-Taste = auch Handbremse im Auto
-  if (on('crouch')) { startCrouch(); keys.KeyC = true; PAD.sprint = false; } else if (off('crouch')) keys.KeyC = false;
+  if (on('crouch') && ride.v >= 0 && ride.kind === 'car' && window.egoToggle) egoToggle();   // im Auto/LKW: Ego-Ansicht
+  else if (on('crouch')) { startCrouch(); keys.KeyC = true; PAD.sprint = false; } else if (off('crouch')) keys.KeyC = false;
   if (on('reload')) startReload();
   if (on('ride')) { if (ride.v < 0 && nearGunShop()) openGunShop(); else toggleRide(); }
   if (on('nade')) throwNade();

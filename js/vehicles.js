@@ -1189,9 +1189,10 @@ function updateRide(dt) {
   ride.land = Math.max(0, (ride.land || 0) - dt * 3);
   // Neigung nach vorne/hinten: am Boden = Steigung, in der Luft langsam nach vorne kippen
   const fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw);
-  const pitchT = ride.onGround ? Math.atan2(groundH(ride.pos.x + fx * 0.6, ride.pos.z + fz * 0.6, ride.pos.y) - groundH(ride.pos.x - fx * 0.6, ride.pos.z - fz * 0.6, ride.pos.y), 1.2)
+  const pw = ride.ctype === 'truck' ? 1.9 : 0.6;   // LKW: langer Radstand → nickt nicht bei jeder Bodenwelle
+  const pitchT = ride.onGround ? Math.atan2(groundH(ride.pos.x + fx * pw, ride.pos.z + fz * pw, ride.pos.y) - groundH(ride.pos.x - fx * pw, ride.pos.z - fz * pw, ride.pos.y), pw * 2)
     : Math.atan2(ride.vel.y, Math.max(4, sp)) * 0.7;
-  ride.pitch = (ride.pitch || 0) + (pitchT - (ride.pitch || 0)) * Math.min(1, dt * (ride.onGround ? 14 : 3));
+  ride.pitch = (ride.pitch || 0) + (pitchT - (ride.pitch || 0)) * Math.min(1, dt * (ride.onGround ? (ride.ctype === 'truck' ? 7 : 14) : 3));
   if (ride.blocked && sp > 2.5) {
     ride.crashT = performance.now(); ride.crashV = sp;   // für Vibration / Lenkrad-Force-Feedback (ffb.js)
     if (sp > 8) { sndThud(0.8); me.shake = Math.max(me.shake, 0.4); }
@@ -1214,13 +1215,14 @@ function updateRide(dt) {
   const v = vehicles[ride.v]; v.x = ride.pos.x; v.y = ride.pos.y; v.z = ride.pos.z; v.yaw = ride.yaw; v.lean = ride.lean; v.wh = ride.wh; v.st = ride.st;
   if (isTank) v.wh = ride.barrelP || 0;   // Panzer: wh = Rohrhöhe, st = Turmdrehung (gehen übers Netz an alle)
   // Kamera: hinter dem Fahrer, Maus schaut sich um; ohne Maus richtet sie sich langsam nach vorne aus
-  const aiming = riderAiming() && !isTank;
-  if (!isTank && performance.now() - ride.lastMouse > (isCar ? 700 : 1500) && sp > (isCar ? 1 : 3) && !aiming) {
+  const aiming = riderAiming() && !isTank, egoOn = !!ride.ego && isCar && !!window.egoCam;   // egoOn: Blick + Kamera macht cockpit.js
+  if (!isTank && !egoOn && performance.now() - ride.lastMouse > (isCar ? 700 : 1500) && sp > (isCar ? 1 : 3) && !aiming) {
     let d = (ride.yaw - Math.PI / 2) - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     me.yaw += d * Math.min(1, dt * (isCar ? 3.5 : 2.5)); me.pitch += ((isCar ? -0.2 : -0.15) - me.pitch) * Math.min(1, dt * 2);
   }
   // Zielen (Schießen / Rechtsklick) = Ego-Ansicht mit der Waffe direkt neben dir, sonst Ansicht von hinten
   ride.fp = (ride.fp || 0) + ((aiming || (ride.ego && isCar) ? 1 : 0) - (ride.fp || 0)) * Math.min(1, dt * 11);
+  if (egoOn) ride.fp = 1;   // direkt umschalten (nicht durch die Kabinenwand)
   const fpK = ride.fp * ride.fp * (3 - 2 * ride.fp);
   const gus = ride.ctype === 'gustav';
   const target = new THREE.Vector3(ride.pos.x, ride.pos.y + (gus ? 11 : K.camH) - (ride.land || 0) * 0.3 + (ride.wh || 0) * 0.5, ride.pos.z);
@@ -1242,13 +1244,13 @@ function updateRide(dt) {
   else if (me.trigger && (w.auto || !me.firedPress)) tryShoot(now);
   me.recoilP *= Math.exp(-9 * dt); me.recoilY *= Math.exp(-9 * dt);
   camera.rotation.x += me.recoilP; camera.rotation.y += me.recoilY;
-  const targetFov = ride.fp > 0.5 ? (me.scoped ? w.zoom : fovBase + Math.min(4, sp * 0.25)) : fovBase + Math.min(10, sp * 0.6);
+  const targetFov = ride.fp > 0.5 ? (me.scoped ? w.zoom : egoOn ? Math.min(fovBase, 78) : fovBase + Math.min(4, sp * 0.25)) : fovBase + Math.min(10, sp * 0.6);
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10); camera.updateProjectionMatrix();
   engineSound(true, sp * Math.sign(ride.speed || 1), thr, ride.kind, isCar && (ride.drifting || ride.hand));
   if (isCar) carSkids(dt);
   if ((isCar && sp > 7) || (isTank && sp > 2)) runOver(isTank ? Math.max(sp, 25) : sp);
   viewKnife.visible = false; viewNade.visible = false;
-  if (ride.fp > 0.6) { me.bob += dt * sp * 0.6; animateViewModel(dt, w); }   // Waffe in der Hand wie zu Fuß
+  if (ride.fp > 0.6 && (!egoOn || aiming)) { me.bob += dt * sp * 0.6; animateViewModel(dt, w); }   // Waffe in der Hand wie zu Fuß
   else viewGun.visible = false;
 }
 document.addEventListener('mousemove', () => { if (ride.v >= 0) ride.lastMouse = performance.now(); });
