@@ -8,7 +8,7 @@
 const TRK_PAINTS = [0xc8102e, 0x1f5fe0, 0xf2f2ee, 0x1c7a3a, 0xff8a00, 0x2b2b30];
 const TRK_DARK = new THREE.MeshStandardMaterial({ color: 0x1d1e21, roughness: 0.75, metalness: 0.3 });
 const TRK_CHROME = new THREE.MeshStandardMaterial({ color: 0xd6d9de, roughness: 0.2, metalness: 0.95 });
-const TRK_GLASS = new THREE.MeshStandardMaterial({ color: 0x6f8796, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.28, side: THREE.DoubleSide });
+const TRK_GLASS = new THREE.MeshStandardMaterial({ color: 0xdceef8, roughness: 0.03, metalness: 0.1, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
 const TRK_TIRE = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.92 });
 const TRK_RIM = new THREE.MeshStandardMaterial({ color: 0xbfc3c8, roughness: 0.35, metalness: 0.8 });
 const TRK_LAMP = new THREE.MeshStandardMaterial({ color: 0xfff6d8, emissive: 0xfff2c0, emissiveIntensity: 0.6, roughness: 0.2 });
@@ -31,11 +31,12 @@ function trkWheel(dual) {
 function makeTruck(i) {
   const paint = new THREE.MeshStandardMaterial({ color: TRK_PAINTS[i % TRK_PAINTS.length], roughness: 0.35, metalness: 0.35 });
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
+  const glassFront = B(0.06, 1.0, 2.2, TRK_GLASS.clone(), 2.94, 2.95, 0, 0, 0, 0.08);
   const P = [
     B(6.6, 0.32, 1.0, TRK_DARK, -0.35, 0.95, 0),                       // Rahmen
     B(1.95, 0.4, 2.45, paint, 1.95, 1.3, 0), B(0.1, 1.0, 2.45, paint, 2.875, 2.0, 0), B(0.1, 1.0, 2.45, paint, 1.025, 2.0, 0), B(1.95, 0.2, 2.45, paint, 1.95, 3.55, 0), B(0.1, 0.95, 2.45, paint, 0.98, 2.97, 0),   // Fahrerhaus (oben offen für die Scheiben)
     B(1.5, 0.55, 2.35, paint, 1.62, 3.9, 0),                            // Dachspoiler
-    B(0.06, 1.0, 2.2, TRK_GLASS, 2.94, 2.95, 0, 0, 0, 0.08),            // Frontscheibe
+    glassFront,                                                         // Frontscheibe
     B(0.05, 0.85, 1.5, TRK_DARK, 2.94, 1.75, 0),                        // Kühlergrill
     B(0.3, 0.5, 2.5, TRK_DARK, 2.96, 1.0, 0),                           // Stoßstange
     B(1.0, 0.13, 1.25, TRK_DARK, -2.2, 1.2, 0),                         // Sattelkupplung
@@ -80,7 +81,7 @@ function makeTruck(i) {
   const CP = window.cockpitParts ? cockpitParts(root) : {};   // Instrument + Spiegel
   scene.add(root);
   const dummy = new THREE.Group();
-  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, swSpin, dash: CP.dash, mirs: CP.mirs, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0 };
+  return { root, spinners, fronts, steer: dummy, stand: dummy, wf: dummy, wr: dummy, car: true, truck: true, swSpin, dash: CP.dash, mirs: CP.mirs, paint, rim: TRK_RIM, bodyG, wing: null, baseY: 0, glassFront };
 }
 
 /* ---------- Depots: Firmen, bei denen Fracht abgeholt / abgeliefert wird ----------
