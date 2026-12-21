@@ -419,7 +419,7 @@ function makePlane(i) {
   const W = PLANE_WHITE, C = new THREE.MeshStandardMaterial({ color: PLANE_COLS[i % 4], roughness: 0.35, metalness: 0.2 }), G = HELI_MAT.glass, D = HELI_MAT.dark;
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
   const body = [
-    B(3.6, 1.25, 1.15, W, 0.4, 1.3, 0), B(0.95, 0.95, 1.0, W, 2.6, 1.2, 0),                    // Rumpf, Motorhaube
+    B(3.6, 1.25, 1.15, W, 0.4, 1.3, 0), B(0.95, 0.75, 1.0, W, 2.6, 1.15, 0),                    // Rumpf, Motorhaube
     B(3.8, 0.62, 0.6, W, -3.2, 1.5, 0, 0, 0, 0.06), B(1.3, 0.5, 0.45, W, -5.3, 1.62, 0),       // Heckausleger
     B(1.7, 0.55, 1.17, G, 0.85, 1.68, 0), B(0.08, 0.6, 1.0, G, 1.72, 1.7, 0, 0, 0, -0.55),    // Seitenfenster, Frontscheibe
     B(4.6, 0.16, 1.17, C, -0.2, 0.95, 0), B(3.9, 0.12, 0.62, C, -3.2, 1.25, 0, 0, 0, 0.06),   // Zierstreifen

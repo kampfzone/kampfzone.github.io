@@ -12,12 +12,12 @@
   const EYE = { plane: [1.1, 1.95, -0.25], p2: [5.4, 2.25, -0.35], p4: [9.6, 4.35, -0.55] };
   const css = document.createElement('style');
   css.textContent = `body.kzPlaneEgo #cross,body.kzPlaneEgo #rideHint,body.kzPlaneEgo #speedo{display:none!important}
-  #pcPanel{position:fixed;left:0;right:0;bottom:0;height:36vh;z-index:5;pointer-events:none;display:none}
-  #pcFrame{position:fixed;inset:0;z-index:4;pointer-events:none;display:none}`;
+`;
   document.head.appendChild(css);
-  const panel = document.createElement('canvas'); panel.id = 'pcPanel'; document.body.appendChild(panel);
-  const frame = document.createElement('canvas'); frame.id = 'pcFrame'; document.body.appendChild(frame);
+  const panel = document.createElement('canvas'); panel.width = 1600; panel.height = 600;
   const g = panel.getContext('2d');
+  const panelTex = new THREE.CanvasTexture(panel); panelTex.encoding = THREE.sRGBEncoding; panelTex.anisotropy = 4;
+  const panelMat = new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false });
 
   /* ---------- Instrumente ---------- */
   const deg = Math.PI / 180;
@@ -114,13 +114,13 @@
   }
 
   function drawPanel(st) {
-    const W = panel.width = Math.max(320, Math.round(innerWidth * Math.min(2, devicePixelRatio || 1))), H = panel.height = Math.round(W * 0.36 * innerHeight / innerWidth);
+    const W = panel.width, H = panel.height;
     // Brett
     const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a2e34'); gr.addColorStop(0.08, '#1b1e22'); gr.addColorStop(1, '#0f1114');
     g.fillStyle = gr; g.beginPath(); g.moveTo(0, H * 0.18); g.quadraticCurveTo(W / 2, -H * 0.06, W, H * 0.18); g.lineTo(W, H); g.lineTo(0, H); g.fill();
     g.strokeStyle = '#000'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, H * 0.18); g.quadraticCurveTo(W / 2, -H * 0.06, W, H * 0.18); g.stroke();
     for (let k = 0; k < 6; k++) { g.fillStyle = '#555b63'; g.beginPath(); g.arc(W * (0.05 + k * 0.18), H * 0.93, 3, 0, 7); g.fill(); }   // Schrauben
-    const R = Math.min(H * 0.2, W * 0.062), y1 = H * 0.08 + R * 1.25, y2 = y1 + R * 2.2, cx0 = W / 2 - R * 1.2;
+    const R = H * 0.2, y1 = H * 0.06 + R * 1.25, y2 = y1 + R * 2.2, cx0 = W / 2 - R * 1.2;
     // Sechserpack: oben Fahrt / Horizont / Höhe, unten Kurven-/Kurs / Variometer / Drehzahl
     airspeed(cx0 - R * 2.35, y1, R, st.kmh, st.P);
     horizon(cx0, y1, R, st.pitch, st.roll);
@@ -158,9 +158,52 @@
     f.fillRect(W / 2 - 4, H * 0.07, 8, H * 0.22);   // Mittelstrebe
   }
 
+
+  /* ---------- 3D-Cockpit (nur sichtbar, solange du drin sitzt): Brett mit Instrumenten, Blendschutz, Wände, Streben, Steuerhorn ---------- */
+  const PIT = { plane: { hw: 0.56, s: 1 }, p2: { hw: 0.95, s: 1.15 }, p4: { hw: 1.45, s: 1.35 } };
+  const MD = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8, metalness: 0.2 });
+  const MG = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.6, metalness: 0.3 });
+  const MB = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
+  function buildPit(root, type, e) {
+    const C = PIT[type] || PIT.plane, hw = C.hw, s = C.s, grp = new THREE.Group(); grp.visible = false;
+    const [ex, ey] = e, px = ex + 0.8 * s;   // Brett: vor dir, Oberkante knapp unter Augenhöhe
+    const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.userData.noShadow = true; grp.add(o); return o; };
+    const PW = hw * 2 - 0.04, PH = PW * 0.375, py = ey - 0.14 * s - PH / 2;   // Instrumentenbrett (Bild 1600 × 600)
+    const pnl = add(new THREE.PlaneGeometry(PW, PH), panelMat, px, py, 0); pnl.rotation.set(0, -Math.PI / 2, 0);
+    add(new THREE.BoxGeometry(0.45 * s, 0.03 * s, PW + 0.02), MB, px + 0.15 * s, py + PH / 2 + 0.015 * s, 0);   // Blendschutz (ragt 8 cm über das Brett)
+    add(new THREE.BoxGeometry(0.04, PH, PW), MD, px + 0.03, py, 0);                                         // Rückwand hinter dem Brett
+    add(new THREE.BoxGeometry(0.5 * s, 0.5 * s, PW), MD, px + 0.2 * s, py - PH / 2 - 0.25 * s, 0);          // Unterbau
+    // Seitenwände bis Fensterunterkante, Boden
+    for (const sd of [-1, 1]) {
+      add(new THREE.BoxGeometry(2.4 * s, 0.9 * s, 0.05), MD, ex - 0.3 * s, py - 0.25 * s, sd * hw);
+      add(new THREE.BoxGeometry(2.4 * s, 0.06 * s, 0.14 * s), MG, ex - 0.3 * s, py + 0.2 * s, sd * (hw - 0.06 * s));   // Fensterbank
+    }
+    add(new THREE.BoxGeometry(2.4 * s, 0.04, hw * 2), MB, ex - 0.3 * s, py - 0.7 * s, 0);
+    // Fensterstreben (A-Säulen), Dach, Mittelstrebe
+    const top = ey + 0.42 * s;
+    for (const sd of [-1, 1]) {
+      const a = new THREE.Vector3(px + 0.1 * s, py + PH / 2, sd * (hw - 0.04)), b = new THREE.Vector3(ex + 0.25 * s, top, sd * (hw - 0.1 * s)), d = b.clone().sub(a), L = d.length();
+      const st = add(new THREE.BoxGeometry(0.06 * s, L, 0.07 * s), MD, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+      st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      add(new THREE.BoxGeometry(1.6 * s, 0.06 * s, 0.07 * s), MD, ex - 0.55 * s, top, sd * (hw - 0.1 * s));   // Türrahmen oben
+    }
+    add(new THREE.BoxGeometry(2.0 * s, 0.05, hw * 2), MD, ex - 0.75 * s, top + 0.03, 0);                                   // Dach (hinter dir)
+    { const a = new THREE.Vector3(px + 0.15 * s, py + PH / 2 + 0.03, 0), b = new THREE.Vector3(ex + 0.25 * s, top, 0), d = b.clone().sub(a);
+      const st = add(new THREE.BoxGeometry(0.035 * s, d.length(), 0.035 * s), MD, (a.x + b.x) / 2, (a.y + b.y) / 2, 0); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); }
+    // Steuerhorn vor dir (und beim Copiloten)
+    for (const z of type === 'plane' ? [e[2]] : [e[2], -e[2]]) {
+      add(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 0.3 * s, 8), MG, px - 0.12 * s, py - 0.16 * s, z, 0, 0, Math.PI / 2);
+      add(new THREE.BoxGeometry(0.04 * s, 0.05 * s, 0.34 * s), MB, px - 0.28 * s, py - 0.14 * s, z);
+      for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.04 * s, 0.13 * s, 0.045 * s), MB, px - 0.28 * s, py - 0.09 * s, z + sd * 0.17 * s);
+    }
+    // Gashebel in der Mitte
+    grp.userData.thr = add(new THREE.BoxGeometry(0.03 * s, 0.12 * s, 0.03 * s), MG, px - 0.15 * s, py - 0.12 * s, 0);
+    root.add(grp); return grp;
+  }
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   function leave() {
-    if (!S.on) return; S.on = false; panel.style.display = frame.style.display = 'none'; document.body.classList.remove('kzPlaneEgo');
+    if (!S.on) return; S.on = false; document.body.classList.remove('kzPlaneEgo');
+    const v = vehicles[S.v]; if (v && v.mesh.pcPit) v.mesh.pcPit.visible = false; if (v && v.mesh.pcGlass) for (const o of v.mesh.pcGlass) o.visible = true; if (v && v.ctype !== 'p2' && v.ctype !== 'p4') for (const o of v.mesh.root.children) if (o !== v.mesh.pcPit) o.visible = true;
   }
   addEventListener('keydown', e => {
     if (e.code !== 'KeyV' || e.repeat || !isPlane() || /INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) return;
@@ -175,7 +218,7 @@
     const bp = BPL()[ride.ctype], P = bp ? bp.P : (typeof PLANE !== 'undefined' ? PLANE : { stall: 24, vmax: 62 });
     if (!S.on || S.v !== ride.v) {
       Object.assign(S, { on: true, v: ride.v, rel: 0, py: ride.pos.y, vs: 0 }); me.pitch = -0.08;
-      panel.style.display = frame.style.display = 'block'; document.body.classList.add('kzPlaneEgo'); drawFrame();
+      document.body.classList.add('kzPlaneEgo');
       showMsg('👁️ Cockpit-Ansicht · V = von außen');
     }
     // Blick: Maus frei, nach 2,5 s Ruhe zurück nach vorn
@@ -183,6 +226,11 @@
     if (performance.now() - ride.lastMouse > 2500) { const k = 1 - Math.exp(-2 * dt); rel -= rel * k; me.pitch += (-0.08 - me.pitch) * k; }
     rel = Math.max(-2.6, Math.min(2.6, rel)); me.yaw = ride.yaw - Math.PI / 2 + rel; me.pitch = Math.max(-1.2, Math.min(1.1, me.pitch));
     const e = EYE[ride.ctype] || EYE.plane;
+    if (!m.pcPit) m.pcPit = buildPit(m.root, ride.ctype, e);
+    m.pcPit.visible = true;
+    if (!m.pcGlass) { m.pcGlass = []; m.root.traverse(o => { if (o.isMesh && o.material && (o.material === (typeof HELI_MAT !== 'undefined' && HELI_MAT.glass) || (o.material.color && o.material.color.getHex() === 0x1d2a36))) m.pcGlass.push(o); }); }
+    for (const o of m.pcGlass) o.visible = false;
+    if (ride.ctype === 'plane') for (const o of m.root.children) if (o !== m.pcPit && o !== m.prop) o.visible = false;   // Kleinflugzeug: Außenhülle (Nase, Rumpf) ausblenden, sonst verdeckt sie die Sicht
     m.root.updateMatrixWorld();
     camera.position.set(e[0], e[1], e[2]).applyQuaternion(m.root.quaternion).add(m.root.position);
     camera.quaternion.copy(m.root.quaternion).multiply(Q.setFromEuler(E.set(me.pitch, -Math.PI / 2 + rel, 0)));
@@ -199,7 +247,7 @@
       stall: !ride.onGround && (ride.planeV || 0) < P.stall * 0.95, gear: true, low: !ride.onGround && agl < 25 && S.vs < -3, brake: ride.onGround && (keys.KeyS || false),
       name: bp ? bp.name : 'Kleinflugzeug', cargo: job ? `📦 ${job.t} t · ${job.phase === 'load' ? 'leer – zum Beladen' : 'beladen'}` : '',
     });
+    panelTex.needsUpdate = true;
   };
-  addEventListener('resize', () => { if (S.on) drawFrame(); });
   window.KZ_PLANE_EGO = S;
 })();

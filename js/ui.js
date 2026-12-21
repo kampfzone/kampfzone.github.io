@@ -667,7 +667,7 @@ function frame(t) {
   { const air = !running || (ride.v >= 0 && (ride.kind === 'plane' || ride.kind === 'heli'));
     const agl = camera.position.y - Math.max(0, hillH(camera.position.x, camera.position.z));
     const vd = running ? camera.position.distanceTo(ride.pos) : 99;   // Abstand zum eigenen Fahrzeug (darf nicht abgeschnitten werden)
-    const nr = air ? Math.max(0.05, Math.min(3, agl * 0.04, vd * 0.3)) : 0.05;
+    const nr = air ? (window.KZ_PLANE_EGO && KZ_PLANE_EGO.on ? 0.18 : Math.max(0.05, Math.min(3, agl * 0.04, vd * 0.3))) : 0.05;   // Cockpit-Ansicht: Brett ist nah
     if (Math.abs(nr - camera.near) > 0.004) { camera.near = nr; camera.updateProjectionMatrix(); } }
   if (window.postRender) postRender(); else renderer.render(scene, camera);   // Kino-Look (postfx.js)
   if (window.recFrame) recFrame();   // Videoaufnahme (record.js)
