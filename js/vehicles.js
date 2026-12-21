@@ -1667,9 +1667,13 @@ function planeRide(dt) {
     ride.pos.x = Math.max(XMIN, Math.min(XMAX, ride.pos.x)); ride.pos.z = Math.max(-ZM, Math.min(ZMAX, ride.pos.z));
     if (!onG) { ride.yaw += Math.PI * dt * 0.9; if (!ride.edgeMsg || performance.now() - ride.edgeMsg > 3000) { ride.edgeMsg = performance.now(); showMsg('Kartenrand – bitte umkehren'); } }
   }
-  const gh2 = groundH(ride.pos.x, ride.pos.z, ride.pos.y), nowOnG = ride.pos.y - gh2 < 0.05;
-  // Aufsetzen / Bruchlandung / Aufprall
-  let crash = ride.blocked && v > 8;
+  const gh2 = groundH(ride.pos.x, ride.pos.z, ride.pos.y);
+  // Rollen auf Straße/Wiese: Flugzeug bleibt am Boden (folgt Gefälle und Bodenwellen) statt kurz abzuheben und "hart zu landen"
+  if (onG && vyBefore <= 0.01 && ride.pos.y - gh2 < 1.5) ride.pos.y = gh2;
+  const nowOnG = ride.pos.y - gh2 < 0.05;
+  // Aufsetzen / Bruchlandung / Aufprall – am Boden gegen ein Hindernis: nur anhalten, keine Bruchlandung
+  let crash = ride.blocked && v > 8 && !onG;
+  if (ride.blocked && onG && v > 3) { v = 3; if (!ride.bumpMsg || performance.now() - ride.bumpMsg > 2500) { ride.bumpMsg = performance.now(); sndThud(0.4); showMsg('Hindernis im Weg – zurück (S) oder drumherum lenken'); } }
   if (!onG && nowOnG) {
     if (vyBefore < (jet ? -8 : BP ? BP.crashVy : -6) || Math.abs(ride.lean) > (BP ? 0.4 : 0.5) || ride.pitch < -0.25) crash = true;
     else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pitch = 0; }
