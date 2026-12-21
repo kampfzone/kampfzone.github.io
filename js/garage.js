@@ -172,12 +172,14 @@
   function parkTrucks(id, CO, isTruckV) {
     for (const m of PARKED) scene.remove(m.root); PARKED = [];
     const g = G[id]; if (!g) return;
+    // so viele echte (fahrbare) LKW wie eigene LKW ohne Fahrer (mind. 2), höchstens so viele wie Stellplätze
+    const want = Math.min(g.bays.length, Math.max(2, CO.trucks - CO.drivers.length));
     let k = 0;
     for (const v of vehicles) {
-      if (!isTruckV(v) || v.d || v.i === ride.v || k >= g.bays.length) continue;
+      if (!isTruckV(v) || v.d || v.wreck || v.i === ride.v || k >= want) continue;
       const b = g.bays[k++]; v.x = b.x; v.z = b.z; v.yaw = b.yaw; v.y = groundH(b.x, b.z, v.y + 5) + 0.3; v.mesh.root.userData.still = 0;
     }
-    const extra = Math.max(0, Math.min(g.bays.length - k, CO.trucks - 1 - CO.drivers.length - 1));
+    const extra = Math.max(0, want - k);   // nur falls nicht genug echte LKW frei sind
     for (let e = 0; e < extra; e++) {
       const b = g.bays[k + e], m = makeTruck(3 + e);
       if (m.paint) m.paint.color.set(CO.color);

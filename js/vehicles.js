@@ -825,7 +825,7 @@ const vehicles = MAP_VEHICLES.map((v, i) => {
   const kind = v.kind || 'moped';
   // Autotyp: an Drift-Strecken Drift-Autos, sonst abwechselnd Drift / Rennwagen / Muscle-Car (für alle Spieler gleich)
   const ctype = kind === 'car' ? (v.ctype || ['drift', 'race', 'muscle'][i % 3]) : kind === 'plane' || kind === 'tank' ? (v.ctype || null) : null;
-  const m = kind === 'tank' ? (ctype === 'gustav' ? makeGustav(v) : makeTank()) : kind === 'heli' ? makeHeli() : kind === 'plane' ? (ctype === 'jet' ? makeJet(i, v.jt) : makePlane(i)) : kind !== 'car' ? makeMoped(MOPED_PAINTS[i % MOPED_PAINTS.length])
+  const m = kind === 'tank' ? (ctype === 'gustav' ? makeGustav(v) : makeTank()) : kind === 'heli' ? makeHeli() : kind === 'plane' ? (ctype === 'jet' ? makeJet(i, v.jt) : window.BIGPLANE && BIGPLANE[ctype] ? makeBigPlane(i, ctype) : makePlane(i)) : kind !== 'car' ? makeMoped(MOPED_PAINTS[i % MOPED_PAINTS.length])
     : ctype === 'truck' && window.makeTruck ? makeTruck(i)   // Spedition (truck.js)
     : ctype === 'f1' ? makeF1(F1_PAINTS[i % 4])
     : ctype === 'race' ? makeCar(RACE_PAINTS[i % 4], SILVER_RIM, 'race')
@@ -941,7 +941,7 @@ function nearestFreeVehicle() {
   for (const v of vehicles) {
     if (!freeForMe(v) || v.wreck) continue;
     const d = Math.hypot(v.x - me.pos.x, v.z - me.pos.z);
-    if (d < (v.ctype === 'gustav' ? 13 : VK[v.kind].enter) && d < bd && Math.abs(v.y - me.pos.y) < 2.2) { bd = d; best = v.i; }
+    if (d < (v.ctype === 'gustav' ? 13 : window.BIGPLANE && BIGPLANE[v.ctype] ? BIGPLANE[v.ctype].enter : VK[v.kind].enter) && d < bd && Math.abs(v.y - me.pos.y) < 2.2) { bd = d; best = v.i; }
   }
   return best;
 }
@@ -1043,6 +1043,7 @@ function startRide(i) {
   } else if (v.kind === 'tank' && v.ctype === 'gustav') { ride.ctype = 'gustav'; ride.turret = 0; ride.barrelP = 0.35; showMsg(TOUCH ? 'SCHWERER GUSTAV!  Zielen = Rohr · FEUER = Riesengranate' : 'SCHWERER GUSTAV!  Maus = Rohr richten · Linksklick = Riesengranate (Bogenschuss) · W/S fahren · A/D lenken = neue Schienen legen · E aussteigen'); }
   else if (v.kind === 'tank') showMsg('PANZER!  Maus = Turm · Linksklick = Kanone · W/S fahren · A/D drehen · E aussteigen');
   else if (v.kind === 'plane' && v.ctype === 'jet') { ride.ctype = 'jet'; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.q = null; ride.air = false; ride.camQ = null; ride.gunAmmo = JET_AMMO; ride.gunReload = 0; ride.msl = JET_MSL; ride.mslReload = 0; ride.lock = -1; ride.gunHits = {}; showMsg(TOUCH ? 'KAMPFJET!  ▲ Gas (voll = Nachbrenner) · ▲ZIEHEN ab ~170 km/h · FEUER = Kanone · ZOOM = Rakete' : `KAMPFJET!  ${kbK('forward')} Schub (Vollgas = Nachbrenner) · ab ~170 km/h ${kbK('jump')} = hochziehen · Linksklick Kanone · Rechtsklick Lenkrakete`); }
+  else if (v.kind === 'plane' && window.BIGPLANE && BIGPLANE[v.ctype]) { const bp = BIGPLANE[v.ctype]; ride.ctype = v.ctype; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.bombs = 0; ride.rkts = 0; ride.bombHeld = false; showMsg(TOUCH ? `${bp.name.toUpperCase()}!  ▲ Gas · ▲ZIEHEN ab ~${Math.round(bp.P.rot * 3.6)} km/h` : `${bp.name.toUpperCase()}!  schwer und träge · ${kbK('forward')} Gas · ab ~${Math.round(bp.P.rot * 3.6)} km/h ${kbK('jump')} = hochziehen · braucht eine lange Piste · P = Luftfracht`); }
   else if (v.kind === 'plane') { ride.ctype = 'plane'; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.bombs = PLANE_BOMBS; ride.bombReload = 0; ride.rkts = PLANE_RKTS; ride.rktReload = 0; ride.bombHeld = false; showMsg(TOUCH ? 'FLUGZEUG!  ▲ Gas · ▲ZIEHEN ab ~90 km/h = abheben · ◀ ▶ Kurven' : `FLUGZEUG!  ${kbK('forward')} Gas · ab ~90 km/h ${kbK('jump')} = hochziehen · ${kbK('crouch')} = Nase runter · ${kbK('left')}/${kbK('right')} Kurven`); }
   else if (v.kind === 'heli') { ride.heliAmmo = HELI_AMMO; ride.heliReload = 0; ride.pitch = 0; showMsg('HELIKOPTER!  Leertaste = steigen · C = sinken · W/S vor/zurück · A/D drehen · Linksklick = Raketen'); }
   else showMsg(TOUCH ? 'Moped – WHEELIE antippen!' : 'Aufgestiegen!  W Gas · S Bremse · A/D lenken · Leertaste Wheelie (antippen!) · E absteigen');
@@ -1613,7 +1614,7 @@ function jetRide(dt) {
   viewKnife.visible = false; viewNade.visible = false; viewGun.visible = false;
 }
 function planeRide(dt) {
-  const jet = ride.ctype === 'jet', K = jet ? JET_K : VK.plane, P = jet ? JET : PLANE;
+  const jet = ride.ctype === 'jet', BP = !jet && window.BIGPLANE && BIGPLANE[ride.ctype], K = jet ? JET_K : BP ? BP.K : VK.plane, P = jet ? JET : BP ? BP.P : PLANE, AG = BP ? BP.agil : 1;
   let thr = (keys.KeyW || keys.Gas ? 1 : 0) - (keys.KeyS ? 1 : 0), steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
   if (touchIn.my) thr = -touchIn.my;
   if (touchIn.mx) steer = -touchIn.mx;
@@ -1637,13 +1638,13 @@ function planeRide(dt) {
     ride.lean += (0 - ride.lean) * Math.min(1, 6 * dt);
   } else {
     // In der Luft: Querlage → Kurve, Höhenruder → Nase hoch/runter (wirkt erst mit Fahrt), ohne Eingabe langsam waagerecht
-    const auth = Math.min(1, v / (jet ? 35 : 20));
+    const auth = Math.min(1, v / (jet ? 35 : BP ? 30 : 20));
     // wendig wie ein Kunstflug-Kleinflugzeug: bis ~60° Querlage, schnelles Rollen; Ziehen in der Querlage = noch engere Kurve
     // Kampfjet: bis ~72° Querlage, sehr schnelle Rolle; voll gezogene Kurve bei 400 km/h ≈ 120 m Radius
-    ride.lean += ((-steer * (jet ? 1.25 : 1.05)) - ride.lean) * Math.min(1, (jet ? 5.5 : 3.6) * dt);
+    ride.lean += ((-steer * (jet ? 1.25 : BP ? BP.bank : 1.05)) - ride.lean) * Math.min(1, (jet ? 5.5 : 3.6 * AG) * dt);
     const bank = Math.sin(ride.lean), pullT = Math.max(0, pull) * Math.abs(bank);
-    ride.yaw += -bank * (jet ? 0.38 + 5 / Math.max(v, 30) + pullT * 0.6 : 0.62 + 6 / Math.max(v, 15) + pullT * 0.45) * auth * dt;   // Wendekreis bei 145 km/h ≈ 60 m (vorher ≈ 190 m)
-    let p = pitch0 + pull * (jet ? 0.85 : 0.6) * auth * Math.cos(ride.lean) * dt;   // in Schräglage zieht das Höhenruder eher in die Kurve als nach oben
+    ride.yaw += -bank * (jet ? 0.38 + 5 / Math.max(v, 30) + pullT * 0.6 : 0.62 + 6 / Math.max(v, 15) + pullT * 0.45) * auth * AG * dt;   // Wendekreis bei 145 km/h ≈ 60 m (vorher ≈ 190 m)
+    let p = pitch0 + pull * (jet ? 0.85 : 0.6 * AG) * auth * Math.cos(ride.lean) * dt;   // in Schräglage zieht das Höhenruder eher in die Kurve als nach oben
     if (!pull) p += (-0.13 * (1 - ride.thrl) - p) * Math.min(1, 0.7 * dt);   // loslassen: waagerecht, mit wenig Gas sanfter Gleitflug
     if (lift < 0.85) p += (-0.45 - p) * (0.85 - lift) * 2.2 * dt;   // Strömungsabriss: Nase fällt
     ride.pitch = Math.max(jet ? -0.8 : -0.6, Math.min(jet ? 0.75 : 0.45, p));
@@ -1670,7 +1671,7 @@ function planeRide(dt) {
   // Aufsetzen / Bruchlandung / Aufprall
   let crash = ride.blocked && v > 8;
   if (!onG && nowOnG) {
-    if (vyBefore < (jet ? -8 : -6) || Math.abs(ride.lean) > 0.5 || ride.pitch < -0.25) crash = true;
+    if (vyBefore < (jet ? -8 : BP ? BP.crashVy : -6) || Math.abs(ride.lean) > (BP ? 0.4 : 0.5) || ride.pitch < -0.25) crash = true;
     else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pitch = 0; }
   }
   if (crash) {
@@ -1697,7 +1698,7 @@ function planeRide(dt) {
   camera.fov += ((fovBase + Math.min(jet ? 15 : 12, v * (jet ? 0.11 : 0.18))) - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
   if (ab) me.shake = Math.max(me.shake, 0.04);   // Nachbrenner rüttelt leicht
   engineSound(true, v, ride.thrl + (ab ? 0.35 : 0), jet ? 'jet' : 'plane');
-  if (jet) jetWeapons(nowOnG); else planeBombs(nowOnG);
+  if (jet) jetWeapons(nowOnG); else if (!BP) planeBombs(nowOnG);
   viewKnife.visible = false; viewNade.visible = false; viewGun.visible = false;
 }
 // Panzerkanone: Linksklick, 2,5 s Nachladen; Granate fliegt aus der Rohrmündung in Rohrrichtung
@@ -2031,7 +2032,7 @@ function updateVehicles(dt) {
     } else if (isPlane) {   // Propeller: dreht je nach Gas (eigenes Flugzeug) bzw. solange jemand drin sitzt
       const on = v.i === ride.v || !!v.d, tgt = on ? 18 + 40 * (v.i === ride.v ? (ride.thrl || 0) : (v.st || 0.5)) : 0;
       v.rot = (v.rot || 0) + (tgt - (v.rot || 0)) * Math.min(1, dt * (on ? 1.5 : 0.5));
-      m.prop.rotation.x += v.rot * dt;
+      m.prop.rotation.x += v.rot * dt; if (m.props) for (const pr of m.props) pr.rotation.x += v.rot * dt * 0.8;
     } else
     if (isHeli && !isPlane) {   // Rotoren drehen, solange jemand drin sitzt (laufen kurz nach)
       const on = v.i === ride.v || !!v.d;

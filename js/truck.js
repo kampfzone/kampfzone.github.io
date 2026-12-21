@@ -153,9 +153,9 @@ window.TRUCK_DEPOTS = [];
     }
     TRUCK_DEPOTS.push({ id, type, name, town, x: p.x, z: p.z, dx, dz, yaw: Math.atan2(-dz, dx) });
   }
-  // zwei LKW am Fuhrhof (für alle Spieler gleich, normale Fahrzeuge)
+  // LKW am Fuhrhof (für alle Spieler gleich, normale Fahrzeuge)
   const hq = TRUCK_DEPOTS.find(d => d.type === 'spedition');
-  if (hq) for (const k of [1, 2]) {
+  if (hq) for (const k of [1, 2, 3, 4, 5, 6, 7, 8]) {   // 8 echte LKW (für die Garagen-Stellplätze, alle fahrbar)
     const x = hq.x + hq.dx * (10 + k * 9), z = hq.z + hq.dz * (10 + k * 9);
     MAP_VEHICLES.push({ x, z, y: groundH(x, z) + 0.3, yaw: hq.yaw, kind: 'car', ctype: 'truck' });
   }

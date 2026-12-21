@@ -16,8 +16,8 @@ if (PORTAL) {
   document.head.appendChild(st);
 }
 
-/* Update-Prüfung: beim Veröffentlichen wird 20261220-190640 durch eine Versionsnummer ersetzt */
-const BUILD = '20261220-190640';
+/* Update-Prüfung: beim Veröffentlichen wird 20261221-192232 durch eine Versionsnummer ersetzt */
+const BUILD = '20261221-192232';
 // Im Menü wird eine neue Version automatisch geladen; mitten im Spiel erscheint der gelbe Balken.
 // Neu laden immer mit neuer Adresse (?u=…), damit der Browser nicht die zwischengespeicherte alte Seite nimmt.
 const UPD = { newer: null };

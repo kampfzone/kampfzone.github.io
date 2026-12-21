@@ -488,9 +488,10 @@
   function render() {
     const tab = MENU.tab, logo = CO.founded ? `<span class="logo" style="background:${CO.color}">${esc(CO.name[0] || '?')}</span> <span class="co">${esc(CO.name)}</span>` : '';
     let h = `<div class="w"><div class="hd"><h2>🚛 Spedition</h2>${logo}
-      <button data-tab="markt" class="${tab === 'markt' ? 'on' : ''}">📋 Frachtmarkt</button><button data-tab="firma" class="${tab === 'firma' ? 'on' : ''}">🏢 Meine Firma</button>
+      <button data-tab="markt" class="${tab === 'markt' ? 'on' : ''}">📋 Frachtmarkt</button><button data-tab="firma" class="${tab === 'firma' ? 'on' : ''}">🏢 Meine Firma</button>${window.KZ_AIR ? `<button data-tab="luft" class="${tab === 'luft' ? 'on' : ''}">✈ Luftfracht</button>` : ''}
       <span class="pay">🪙 ${fmt(Math.floor(shopState.coins))}</span><button data-x="1">✕</button></div><div class="bd"><p><button class="go" data-navt="1">📍 Navi zum LKW</button> <button data-navj="1" ${JOB ? '' : 'disabled'}>📍 Navi zum Auftrag</button> <span class="note">Auf der Karte (K): 🚛 = LKW · 🏭 = Firmen · 🏠 = deine Garage</span></p>`;
-    if (tab === 'markt') {
+    if (tab === 'luft' && window.KZ_AIR) h += KZ_AIR.html();   // Luftfracht (airfreight.js)
+    else if (tab === 'markt') {
       if (JOB) {
         const c = CARGO[JOB.c];
         h += `<p>Aktueller Auftrag: <b>${esc(c.n)}</b> (${JOB.t} t) · ${esc(depById(JOB.a).name)} → ${esc(depById(JOB.b).name)} · <span class="pay">${fmt(JOB.reward)} Coins</span> <button data-cancel="1">Abbrechen</button></p>`;
@@ -523,10 +524,11 @@
         <div class="card"><div class="n">${fmt(Math.round(S.drv))}</div><div class="l">verdient (Fahrer)</div></div>
         <div class="card"><div class="n">${S.jobs ? Math.round(S.dmg / S.jobs * 100) : 0} %</div><div class="l">Ø Schaden · ${S.late} verspätet</div></div></div>`;
       h += `<h3>🏠 Garagen</h3><table><tr><th>Ort</th><th>Stufe</th><th>LKW-Plätze</th><th></th></tr>`;
+      const hqNow = CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0];
       for (const id in CO.garages) {
         const d = depById(id), l = CO.garages[id]; if (!d) continue;
-        h += `<tr><td>${esc(d.name)} <span class="note">${esc(d.town)}${id === CO.hq ? ' · Firmensitz' : ''}</span></td><td>${'★'.repeat(l)}${'☆'.repeat(3 - l)}</td><td>${SLOTS[l]}</td>
-          <td class="r">${l < 3 ? `<button data-up="${id}">Ausbauen – ${fmt(PRICE.up[l])}</button>` : 'max.'}</td></tr>`;
+        h += `<tr><td>${esc(d.name)} <span class="note">${esc(d.town)}${id === hqNow ? ' · <b style="color:#ffcc33">⭐ Hauptgarage</b>' : ''}</span></td><td>${'★'.repeat(l)}${'☆'.repeat(3 - l)}</td><td>${SLOTS[l]}</td>
+          <td class="r">${id === hqNow ? '' : `<button data-hq="${id}">⭐ Als Hauptgarage</button> `}${l < 3 ? `<button data-up="${id}">Ausbauen – ${fmt(PRICE.up[l])}</button>` : 'max.'}</td></tr>`;
       }
       const free = GSPOTS.filter(id => !CO.garages[id]).map(depById);
       h += `</table><p><select id="trkGar">${free.map(d => `<option value="${d.id}">${esc(d.town)} – bei ${esc(d.name)}</option>`).join('')}</select>
@@ -552,8 +554,9 @@
   }
   function onClick(e) {
     if (e.target === MENU.el) { closeMenu(); return; }
-    const b = e.target.closest('[data-tune],[data-navg],[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol]');
+    const b = e.target.closest('[data-tune],[data-navg],[data-navt],[data-navj],[data-tab],[data-x],[data-acc],[data-cancel],[data-new],[data-col],[data-found],[data-up],[data-gar],[data-truck],[data-hire],[data-fire],[data-recol],[data-hq],[data-air]');
     if (!b) return; const D = b.dataset;
+    if (D.air && window.KZ_AIR) { if (window.sndClick) sndClick(0.03, 2.2); KZ_AIR.click(D); if (MENU.open) render(); return; }
     if (window.sndClick) sndClick(0.03, 2.2);
     if (D.tune) { if (buyTune(+D.tune)) render(); } else if (D.navg) { const g = window.KZ_GARAGE && KZ_GARAGE.G[CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0]]; if (g) { navSet(g.entry.x, g.entry.z); closeMenu(); showMsg('📍 Navi zur Garage gesetzt'); } } else if (D.navt) navToTruck(); else if (D.navj) navToJob(); else if (D.tab) { MENU.tab = D.tab; render(); }
     else if (D.x) closeMenu();
@@ -575,6 +578,7 @@
       const n = DRV_NAMES.filter(x => !CO.drivers.some(d => d.n === x)); CO.drivers.push({ n: n[Math.random() * n.length | 0] || 'Fahrer', skill: 1 + Math.random(), earned: 0, km: 0 });
       coSave(); render();
     } else if (D.fire !== undefined) { CO.drivers.splice(+D.fire, 1); coSave(); render(); }
+    else if (D.hq) { if (CO.garages[D.hq]) { CO.hq = D.hq; coSave(); buildGarages(); showMsg(`⭐ Hauptgarage: ${depById(D.hq).name} – deine LKW stehen jetzt dort`); render(); } }
     else if (D.recol) { CO.color = D.recol; coSave(); paintTrucks(); buildGarages(); render(); }
   }
 
@@ -587,6 +591,7 @@
       const q = P(d.x, d.z); if (!q) continue;
       const own = CO.founded && CO.garages[d.id], ic = own ? '🏠' : d.type === 'spedition' ? '🚛' : '🏭';
       g.font = `${big ? fs : 11}px sans-serif`; g.fillText(ic, q[0], q[1] + (big ? 5 : 4));
+      if (own && d.id === (CO.garages[CO.hq] ? CO.hq : Object.keys(CO.garages)[0])) { g.font = `${big ? Math.round(fs * 0.7) : 9}px sans-serif`; g.fillText('⭐', q[0] + (big ? fs * 0.6 : 7), q[1] - (big ? fs * 0.4 : 5)); }
       if (big) lab(own ? `${CO.name} · ${d.name}` : d.name, q[0], q[1] + fs + 6, d.type === 'spedition' || own ? '#ffcc33' : '#9fd8ff');
     }
     for (const v of freeTrucks()) {
@@ -624,5 +629,5 @@
       trailerTick(dt); if (!JOB) { RING.visible = BEAM.visible = ZONE.visible = false; } hudTick(); }
     catch (e) { if (!loop.err) { loop.err = 1; console.error('Spedition:', e); } }
   })();
-  window.KZ_TRUCK = { CO, TR, MKT, get job() { return JOB; }, genOffers, acceptJob, couplePress, depots: DEP };
+  window.KZ_TRUCK = { CO, TR, MKT, get job() { return JOB; }, genOffers, acceptJob, couplePress, depots: DEP, pay, earn, coSave, render, closeMenu, MENU };
 })();
