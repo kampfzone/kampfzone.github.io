@@ -112,7 +112,7 @@
     add(new THREE.CylinderGeometry(R, R, Lf, 18), W, [0, yc, 0], [0, 0, Math.PI / 2]);
     add(new THREE.SphereGeometry(R, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), W, [Lf / 2, yc, 0], [0, 0, -Math.PI / 2], [1.3, 1, 1]);
     add(new THREE.CylinderGeometry(R * 0.28, R, 7 * k, 18), W, [-Lf / 2 - 3.5 * k, yc + 0.55 * k, 0], [0, 0, Math.PI / 2 - 0.16]);
-    box(Lf + 2 * k, 0.28 * k, 2 * R + 0.02, C, 0.5 * k, yc - 0.15 * k, 0);                                   // Zierstreifen
+    box(Lf - 2 * k, 0.28 * k, 2 * R + 0.02, C, -k, yc - 0.15 * k, 0);                                   // Zierstreifen
     box(1.3 * k, 0.55 * k, 1.4 * k, GLASS, Lf / 2 + 0.55 * k, yc + 0.45 * k, 0, 0, 0, -0.5);               // Cockpitscheibe
     for (let n = 0; n < (big ? 9 : 6); n++) for (const sd of [-1, 1]) box(0.45 * k, 0.4 * k, 0.05, GLASS, Lf / 2 - 2.6 * k - n * 1.25 * k, yc + 0.35 * k, sd * (R + 0.01));   // Fenster
     // Hochdecker-Flügel, Leitwerk (T-Leitwerk beim Frachter)
