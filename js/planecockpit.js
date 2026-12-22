@@ -4,14 +4,14 @@
    Fahrtmesser, künstlicher Horizont, Höhenmesser, Variometer, Kurskreisel, Drehzahl/Gas, Klappen, Strömungsabriss-Warnung, Fracht. */
 (function () {
   if (typeof vehicles === 'undefined') return;
-  const S = { on: false, pref: false, v: -1, rel: 0, py: null, vs: 0, tDraw: 0 };
+  const S = { on: false, pref: false, ent: -1, v: -1, rel: 0, py: null, vs: 0, tDraw: 0 };
   try { S.pref = localStorage.getItem('kz_planeEgo') === '1'; } catch (e) {}
   const BPL = () => window.BIGPLANE || {};
   const isPlane = () => ride.v >= 0 && ride.kind === 'plane' && ride.ctype !== 'jet';
   // Augenpunkt (Modell-Koordinaten: x vorne, y oben, z rechts)
   const EYE = { plane: [1.1, 1.95, -0.25], p2: [5.4, 2.25, -0.35], p4: [9.6, 4.35, -0.55] };
   const css = document.createElement('style');
-  css.textContent = `body.kzPlaneEgo #cross,body.kzPlaneEgo #rideHint,body.kzPlaneEgo #speedo{display:none!important}
+  css.textContent = `body.kzPlaneEgo #cross,body.kzPlaneEgo #ammoBox,body.kzPlaneEgo #rideHint,body.kzPlaneEgo #speedo{display:none!important}
 `;
   document.head.appendChild(css);
   const panel = document.createElement('canvas'); panel.width = 1600; panel.height = 600;
@@ -266,13 +266,15 @@
   const prev = window.egoCam;
   window.egoCam = function (dt) {
     if (prev) prev(dt);
-    if (!running || !isPlane() || !S.pref) return leave();
+    if (!running || !isPlane()) { S.ent = -1; return leave(); }
+    if (S.ent !== ride.v) { S.ent = ride.v; if (!TOUCH) S.pref = true; }   // Einsteigen: sofort ins Cockpit mit allen Anzeigen (Handy hat keine V-Taste, dort bleibt die Außenansicht mit Tacho + Navi)
+    if (!S.pref) return leave();
     const v = vehicles[ride.v], m = v.mesh; if (!m || !m.root) return leave();
     const bp = BPL()[ride.ctype], P = bp ? bp.P : (typeof PLANE !== 'undefined' ? PLANE : { stall: 24, vmax: 62 });
     if (!S.on || S.v !== ride.v) {
       Object.assign(S, { on: true, v: ride.v, rel: 0, py: ride.pos.y, vs: 0 }); me.pitch = -0.08;
       document.body.classList.add('kzPlaneEgo');
-      showMsg('👁️ Cockpit-Ansicht · V = von außen');
+      showMsg(ride.onGround !== false && (ride.planeV || 0) < 5 ? `👁️ Cockpit · ${kbK('forward')} = Gas · ab ~${Math.round((P.rot || 25) * 3.6)} km/h ${kbK('jump')} = abheben · V = von außen` : '👁️ Cockpit-Ansicht · V = von außen');
     }
     // Blick: Maus frei, nach 2,5 s Ruhe zurück nach vorn
     let rel = wrap(me.yaw - (ride.yaw - Math.PI / 2));
