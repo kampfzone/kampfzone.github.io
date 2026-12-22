@@ -11,7 +11,7 @@
   const isPlane = () => ride.v >= 0 && ride.kind === 'plane' && ride.ctype !== 'jet';
   const css = document.createElement('style');
   css.textContent = `#fnavi{position:fixed;right:12px;top:120px;width:300px;height:330px;z-index:6;pointer-events:none;display:none}
-  body.kzPlaneEgo #fnavi{top:70px}`;
+  body.kzPlaneEgo #fnavi{display:none!important}`;
   document.head.appendChild(css);
   const cv = document.createElement('canvas'); cv.id = 'fnavi'; cv.width = 600; cv.height = 660; document.body.appendChild(cv);
   const g = cv.getContext('2d');
@@ -49,6 +49,17 @@
   const RING_D = [1500, 1100, 750, 450, 220];
   const ringGeo = new THREE.TorusGeometry(14, 0.9, 6, 28);
   const rings = RING_D.map(() => { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x4cff6a, transparent: true, opacity: 0.75, fog: false })); m.visible = false; scene.add(m); return m; });
+  // PAPI: 4 Lichter links neben dem Aufsetzpunkt – 2 weiß + 2 rot = richtiger Gleitpfad, mehr weiß = zu hoch, mehr rot = zu tief
+  const papiGeo = new THREE.BoxGeometry(2.2, 1.2, 2.2);
+  const papi = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(papiGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false })); m.visible = false; scene.add(m); return m; });
+  const PAPI_T = [3.5, 3.83, 4.17, 4.5];   // Grad – außen nach innen
+  function updPapi(r, f) {
+    if (!r) { papi.forEach(m => m.visible = false); return; }
+    const back = 4 / SLOPE, lx = r.dz, lz = -r.dx, off = (f.w || 26) / 2 + 10;
+    papi.forEach((m, i) => { const o = off + (3 - i) * 9; m.position.set(r.tx + r.dx * back + lx * o, r.y + 0.8, r.tz + r.dz * back + lz * o); m.visible = true;
+      const c = camera.position, h = Math.hypot(c.x - m.position.x, c.z - m.position.z), ang = Math.atan2(c.y - m.position.y, h) * 180 / Math.PI;
+      m.material.color.setHex(ang > PAPI_T[i] ? 0xffffff : 0xff2020); m.scale.setScalar(Math.max(1, h / 350)); });
+  }
   let ringKey = '';
   function placeRings(r) {
     const key = r ? r.tx + ',' + r.tz + ',' + r.dx : '';
@@ -110,7 +121,7 @@
   });
 
   function tick(dt) {
-    if (!isPlane()) { if (S.on) { S.on = false; cv.style.display = 'none'; placeRings(null); S.pick = -1; S.fld = null; } return; }
+    if (!isPlane()) { if (S.on) { S.on = false; cv.style.display = 'none'; placeRings(null); updPapi(null); S.pick = -1; S.fld = null; } return; }
     if (!S.on) { S.on = true; cv.style.display = 'block'; S.py = ride.pos.y; S.vs = 0; }
     const p = ride.pos;
     S.vs += ((p.y - S.py) / Math.max(1e-3, dt) - S.vs) * Math.min(1, dt * 3); S.py = p.y;
@@ -151,7 +162,10 @@
     // Ringe einfärben
     const ok = Math.abs(loc) < 1.5 && Math.abs(gs) < 15 ? 0x4cff6a : Math.abs(loc) < 3 && Math.abs(gs) < 35 ? 0xffd040 : 0xff5050;
     for (const m of rings) { m.material.color.setHex(ok); const dd = Math.hypot(m.position.x - p.x, m.position.z - p.z); m.visible = !gnd && dd < 4500 && (m.position.x - p.x) * fx + (m.position.z - p.z) * fz > -10; }
+    updPapi(r, f);
+    S.I = { name: f.name, dist, crs, ils, loc, gs, hSoll, rwY: r.y, vSoll, rwName: String(Math.round(deg(rwHdg) / 10) || 36).padStart(2, '0'), tx: r.tx, tz: r.tz, dx: r.dx, dz: r.dz, inCorr, apx: r.tx - r.dx * 1800, apz: r.tz - r.dz * 1800, tip, tipCol };
     const now = performance.now(); if (now - S.tDraw < 120) return; S.tDraw = now;
+    if (document.body.classList.contains('kzPlaneEgo')) return;
     draw({ name: f.name, L: r.L, dist, turn, crs, rwHdg, ils, loc, gs, hRw, hSoll, kmh, vSoll, vs: S.vs, vsSoll, tip, tipCol });
   }
   const prev = window.egoCam;

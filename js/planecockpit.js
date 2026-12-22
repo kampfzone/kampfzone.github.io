@@ -19,143 +19,159 @@
   const panelTex = new THREE.CanvasTexture(panel); panelTex.encoding = THREE.sRGBEncoding; panelTex.anisotropy = 4;
   const panelMat = new THREE.MeshBasicMaterial({ map: panelTex, toneMapped: false });
 
-  /* ---------- Instrumente ---------- */
+  /* ---------- Glas-Cockpit: links Fluglage-Bildschirm (PFD), Mitte Navi-Karte (ND), rechts Motor/Hebel/Warnungen ---------- */
   const deg = Math.PI / 180;
-  function bezel(cx, cy, R, title) {
-    g.fillStyle = '#101317'; g.beginPath(); g.arc(cx, cy, R + 6, 0, 7); g.fill();
-    g.strokeStyle = '#3a4048'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.stroke();
-    g.fillStyle = '#05070a'; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
-    if (title) { g.fillStyle = '#8fa3b5'; g.font = `bold ${Math.round(R * 0.16)}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(title, cx, cy + R * 0.42); }
+  const MAG = '#ff4fe0', CY = '#3fe0ff', GRN = '#4cff6a', AMB = '#ffb020', WHT = '#eef2f6';
+  function screen(x, y, w, h) {
+    g.fillStyle = '#0b0d10'; g.fillRect(x - 14, y - 14, w + 28, h + 28);
+    g.strokeStyle = '#2c3138'; g.lineWidth = 4; g.strokeRect(x - 12, y - 12, w + 24, h + 24);
+    g.fillStyle = '#000'; g.fillRect(x, y, w, h);
   }
-  function needle(cx, cy, a, L, col = '#f2f2f2', w = 4) {
-    g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(cx - Math.cos(a) * L * 0.15, cy - Math.sin(a) * L * 0.15); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L); g.stroke();
-    g.fillStyle = '#2a2f36'; g.beginPath(); g.arc(cx, cy, Math.max(4, L * 0.08), 0, 7); g.fill(); g.lineCap = 'butt';
-  }
-  function scale(cx, cy, R, a0, a1, max, step, label, fmt = x => x) {   // Skala im Uhrzeigersinn von a0 bis a1
-    g.strokeStyle = '#e8edf2'; g.fillStyle = '#e8edf2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(R * 0.15)}px Arial`;
-    for (let x = 0; x <= max + 1e-6; x += step / 2) {
-      const a = a0 + (a1 - a0) * x / max, big = Math.abs(x / step - Math.round(x / step)) < 1e-6;
-      g.lineWidth = big ? 3 : 1.5; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92); g.lineTo(cx + Math.cos(a) * R * (big ? 0.78 : 0.84), cy + Math.sin(a) * R * (big ? 0.78 : 0.84)); g.stroke();
-      if (big && label) g.fillText(fmt(x), cx + Math.cos(a) * R * 0.62, cy + Math.sin(a) * R * 0.62);
-    }
-  }
-  function arcBand(cx, cy, R, a0, a1, col) { g.strokeStyle = col; g.lineWidth = R * 0.07; g.beginPath(); g.arc(cx, cy, R * 0.95, a0, a1); g.stroke(); }
-
-  function airspeed(cx, cy, R, kmh, P) {
-    bezel(cx, cy, R, 'FAHRT km/h');
-    const max = Math.ceil(P.vmax * 3.6 * 1.25 / 50) * 50, A0 = -Math.PI / 2 + 0.25, A1 = -Math.PI / 2 + Math.PI * 2 - 0.25, at = x => A0 + (A1 - A0) * Math.min(1, x / max);
-    arcBand(cx, cy, R, at(P.stall * 3.6 * 0.9), at(P.vmax * 3.6), '#2fb04a');   // grüner Bereich
-    arcBand(cx, cy, R, at(P.stall * 3.6 * 0.75), at(P.stall * 3.6 * 0.9), '#e8e8e8'); // weißer Bereich (Landung)
-    arcBand(cx, cy, R, at(P.vmax * 3.6 * 1.1), at(max), '#e03a2a');
-    scale(cx, cy, R, A0, A1, max, max > 300 ? 50 : 25, true);
-    needle(cx, cy, at(kmh), R * 0.8);
-  }
-  function horizon(cx, cy, R, pitch, roll) {
-    bezel(cx, cy, R, '');
-    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
-    g.translate(cx, cy); g.rotate(roll); const off = Math.max(-R, Math.min(R, pitch / deg * R / 30));
-    g.fillStyle = '#2f7fd0'; g.fillRect(-R * 2, -R * 2 + off, R * 4, R * 2); g.fillStyle = '#8a5a2a'; g.fillRect(-R * 2, off, R * 4, R * 2);
-    g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-R * 2, off); g.lineTo(R * 2, off); g.stroke();
-    g.font = `${Math.round(R * 0.13)}px Arial`; g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    for (const p of [-20, -10, 10, 20]) { const y = off - p * R / 30, w = R * (Math.abs(p) === 10 ? 0.28 : 0.42); g.beginPath(); g.moveTo(-w / 2, y); g.lineTo(w / 2, y); g.stroke(); g.fillText(String(Math.abs(p)), w / 2 + 4, y); }
+  function txt(t, x, y, col, size, align = 'center', bold = true) { g.fillStyle = col; g.font = `${bold ? 'bold ' : ''}${size}px Arial`; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(t, x, y); }
+  function pfd(x0, y0, W, H, st, nav) {
+    screen(x0, y0, W, H);
+    const cx = x0 + W * 0.5, cy = y0 + H * 0.47, aw = W * 0.56, ah = H * 0.68, PPD = 7;   // Pixel pro Grad Neigung
+    // Horizont
+    g.save(); g.beginPath(); g.rect(cx - aw / 2, cy - ah / 2, aw, ah); g.clip();
+    g.translate(cx, cy); g.rotate(st.roll); const off = st.pitch / deg * PPD;
+    g.fillStyle = '#1f6fd8'; g.fillRect(-aw * 2, -aw * 2 + off, aw * 4, aw * 2);
+    g.fillStyle = '#7a4a1c'; g.fillRect(-aw * 2, off, aw * 4, aw * 2);
+    g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(-aw * 2, off); g.lineTo(aw * 2, off); g.stroke();
+    g.lineWidth = 2;
+    for (let p = -30; p <= 30; p += 5) { if (!p) continue; const y = off - p * PPD, w = p % 10 ? 40 : 90; g.beginPath(); g.moveTo(-w / 2, y); g.lineTo(w / 2, y); g.stroke(); if (!(p % 10)) { txt(String(Math.abs(p)), -w / 2 - 20, y, '#fff', 18); txt(String(Math.abs(p)), w / 2 + 20, y, '#fff', 18); } }
     g.restore();
-    // Rollskala oben + Flugzeugsymbol
+    // Rollskala
+    const rr = ah * 0.46; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, rr, -Math.PI / 2 - 60 * deg, -Math.PI / 2 + 60 * deg); g.stroke();
+    for (const a of [-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60]) { const t = (a - 90) * deg, L = a % 30 ? 10 : 20; g.beginPath(); g.moveTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr); g.lineTo(cx + Math.cos(t) * (rr + L), cy + Math.sin(t) * (rr + L)); g.stroke(); }
+    { const t = -Math.PI / 2 + st.roll; g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx + Math.cos(t) * (rr - 2), cy + Math.sin(t) * (rr - 2)); g.lineTo(cx + Math.cos(t - 0.06) * (rr - 22), cy + Math.sin(t - 0.06) * (rr - 22)); g.lineTo(cx + Math.cos(t + 0.06) * (rr - 22), cy + Math.sin(t + 0.06) * (rr - 22)); g.fill(); }
+    // Flugzeugsymbol
+    g.fillStyle = '#ffd23a'; g.strokeStyle = '#000'; g.lineWidth = 2;
+    for (const s of [-1, 1]) { g.beginPath(); g.rect(cx + s * 40 - (s < 0 ? 70 : 0), cy - 5, 70, 10); g.fill(); g.stroke(); }
+    g.beginPath(); g.rect(cx - 6, cy - 6, 12, 12); g.fill(); g.stroke();
+    // Fahrtband (links)
+    const tw = 92, tx = x0 + 12, PPK = 3.2;
+    g.fillStyle = 'rgba(60,66,76,.85)'; g.fillRect(tx, cy - ah / 2, tw, ah);
+    g.save(); g.beginPath(); g.rect(tx, cy - ah / 2, tw, ah); g.clip();
+    const vs0 = st.P.stall * 3.6;
+    g.fillStyle = '#e03a2a'; g.fillRect(tx + tw - 10, cy - (vs0 - st.kmh) * PPK, 10, 2000);           // unter Abriss: rot
+    g.fillStyle = '#ddd'; g.fillRect(tx + tw - 10, cy - (vs0 * 1.6 - st.kmh) * PPK, 10, vs0 * 0.6 * PPK); // Landebereich: weiß
+    g.fillStyle = GRN; g.fillRect(tx + tw - 10, cy - (st.P.vmax * 3.6 - st.kmh) * PPK, 10, (st.P.vmax * 3.6 - vs0 * 1.6) * PPK);
     g.strokeStyle = '#fff'; g.lineWidth = 2;
-    for (const a of [-60, -30, -20, -10, 0, 10, 20, 30, 60]) { const t = (a - 90) * deg; g.beginPath(); g.moveTo(cx + Math.cos(t) * R * 0.98, cy + Math.sin(t) * R * 0.98); g.lineTo(cx + Math.cos(t) * R * (a % 30 ? 0.9 : 0.84), cy + Math.sin(t) * R * (a % 30 ? 0.9 : 0.84)); g.stroke(); }
-    const t = -Math.PI / 2 + roll; g.fillStyle = '#ffcc33'; g.beginPath(); g.moveTo(cx + Math.cos(t) * R * 0.82, cy + Math.sin(t) * R * 0.82);
-    g.lineTo(cx + Math.cos(t - 0.07) * R * 0.7, cy + Math.sin(t - 0.07) * R * 0.7); g.lineTo(cx + Math.cos(t + 0.07) * R * 0.7, cy + Math.sin(t + 0.07) * R * 0.7); g.fill();
-    g.strokeStyle = '#ffcc33'; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - R * 0.5, cy); g.lineTo(cx - R * 0.15, cy); g.lineTo(cx, cy + R * 0.1); g.lineTo(cx + R * 0.15, cy); g.lineTo(cx + R * 0.5, cy); g.stroke();
-    g.fillStyle = '#ffcc33'; g.beginPath(); g.arc(cx, cy, 4, 0, 7); g.fill();
-  }
-  function altimeter(cx, cy, R, alt, agl) {
-    bezel(cx, cy, R, 'HÖHE m');
-    const A0 = -Math.PI / 2;
-    scale(cx, cy, R, A0, A0 + Math.PI * 2 - 0.0001, 100, 10, true, x => x === 100 ? '' : String(x / 10));
-    needle(cx, cy, A0 + (alt % 1000) / 1000 * Math.PI * 2, R * 0.55, '#f2f2f2', 7);   // kurz: 1000er
-    needle(cx, cy, A0 + (alt % 100) / 100 * Math.PI * 2, R * 0.82);                   // lang: 100er
-    g.fillStyle = '#0d0f12'; g.fillRect(cx - R * 0.33, cy + R * 0.12, R * 0.66, R * 0.2);
-    g.fillStyle = '#ffcc33'; g.font = `bold ${Math.round(R * 0.15)}px monospace`; g.textAlign = 'center'; g.fillText(String(Math.round(alt)).padStart(4, '0'), cx, cy + R * 0.23);
-    g.fillStyle = '#8fa3b5'; g.font = `${Math.round(R * 0.12)}px Arial`; g.fillText(`Boden ${Math.round(agl)} m`, cx, cy - R * 0.32);
-  }
-  function vario(cx, cy, R, vs) {
-    bezel(cx, cy, R, 'STEIGEN m/s');
-    const at = x => Math.PI - Math.max(-10, Math.min(10, x)) / 10 * Math.PI * 0.85;   // 0 = links (9 Uhr), steigen = nach oben
-    g.strokeStyle = '#e8edf2'; g.fillStyle = '#e8edf2'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${Math.round(R * 0.15)}px Arial`;
-    for (let x = -10; x <= 10; x += 1) { const a = at(x), big = x % 5 === 0; g.lineWidth = big ? 3 : 1.5; g.beginPath(); g.moveTo(cx + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92); g.lineTo(cx + Math.cos(a) * R * (big ? 0.78 : 0.85), cy + Math.sin(a) * R * (big ? 0.78 : 0.85)); g.stroke();
-      if (big) g.fillText(String(Math.abs(x)), cx + Math.cos(a) * R * 0.62, cy + Math.sin(a) * R * 0.62); }
-    needle(cx, cy, at(vs), R * 0.8, vs < -5 ? '#ff5a4a' : '#f2f2f2');
-  }
-  function heading(cx, cy, R, hdg) {
-    bezel(cx, cy, R, '');
-    g.save(); g.translate(cx, cy); g.rotate(-hdg);
-    g.strokeStyle = '#e8edf2'; g.fillStyle = '#e8edf2'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    for (let d = 0; d < 360; d += 5) { const a = d * deg - Math.PI / 2, big = d % 30 === 0; g.lineWidth = big ? 3 : 1.2; g.beginPath(); g.moveTo(Math.cos(a) * R * 0.93, Math.sin(a) * R * 0.93); g.lineTo(Math.cos(a) * R * (big ? 0.8 : 0.87), Math.sin(a) * R * (big ? 0.8 : 0.87)); g.stroke();
-      if (big) { const t = { 0: 'N', 90: 'O', 180: 'S', 270: 'W' }[d] || String(d / 10); g.save(); g.translate(Math.cos(a) * R * 0.65, Math.sin(a) * R * 0.65); g.rotate(a + Math.PI / 2); g.font = `bold ${Math.round(R * (t.length === 1 && isNaN(t) ? 0.2 : 0.14))}px Arial`; g.fillStyle = isNaN(t) ? '#ffcc33' : '#e8edf2'; g.fillText(t, 0, 0); g.restore(); } }
+    for (let v = Math.floor((st.kmh - 80) / 10) * 10; v < st.kmh + 80; v += 10) { if (v < 0) continue; const y = cy - (v - st.kmh) * PPK; g.beginPath(); g.moveTo(tx + tw - 24, y); g.lineTo(tx + tw - 10, y); g.stroke(); if (!(v % 20)) txt(String(v), tx + tw - 32, y, '#fff', 20, 'right'); }
+    if (nav && nav.vSoll) { const y = cy - (nav.vSoll - st.kmh) * PPK; g.fillStyle = MAG; g.beginPath(); g.moveTo(tx + tw, y); g.lineTo(tx + tw - 14, y - 9); g.lineTo(tx + tw - 14, y + 9); g.fill(); }
     g.restore();
-    g.strokeStyle = '#ff8a30'; g.lineWidth = 3; g.beginPath(); g.moveTo(cx, cy - R * 0.98); g.lineTo(cx, cy - R * 0.72); g.stroke();
-    g.fillStyle = '#ff8a30'; g.beginPath(); g.moveTo(cx, cy - R * 0.25); g.lineTo(cx - R * 0.1, cy + R * 0.12); g.lineTo(cx + R * 0.1, cy + R * 0.12); g.fill();   // Flugzeugsymbol
-    g.fillStyle = '#ffcc33'; g.font = `bold ${Math.round(R * 0.15)}px monospace`; g.textAlign = 'center'; g.fillText(String(Math.round(((hdg / deg) % 360 + 360) % 360)).padStart(3, '0') + '°', cx, cy + R * 0.42);
+    g.fillStyle = '#000'; g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(tx, cy - 20); g.lineTo(tx + tw - 8, cy - 20); g.lineTo(tx + tw + 4, cy); g.lineTo(tx + tw - 8, cy + 20); g.lineTo(tx, cy + 20); g.closePath(); g.fill(); g.stroke();
+    txt(String(Math.round(st.kmh)), tx + tw / 2 - 4, cy, st.stall ? '#ff4a3a' : '#fff', 28);
+    txt('km/h', tx + tw / 2, cy - ah / 2 - 16, CY, 18);
+    // Höhenband (rechts)
+    const ax = x0 + W - 12 - tw - 34, PPM = 1.6;
+    g.fillStyle = 'rgba(60,66,76,.85)'; g.fillRect(ax, cy - ah / 2, tw, ah);
+    g.save(); g.beginPath(); g.rect(ax, cy - ah / 2, tw, ah); g.clip(); g.strokeStyle = '#fff'; g.lineWidth = 2;
+    for (let a = Math.floor((st.alt - 140) / 10) * 10; a < st.alt + 140; a += 10) { const y = cy - (a - st.alt) * PPM; g.beginPath(); g.moveTo(ax, y); g.lineTo(ax + (a % 50 ? 10 : 18), y); g.stroke(); if (!(a % 50)) txt(String(a), ax + 24, y, '#fff', 20, 'left'); }
+    const gy0 = cy - (st.alt - st.agl - st.alt) * PPM; g.fillStyle = 'rgba(190,120,40,.6)'; g.fillRect(ax, gy0, tw, 600);   // Boden
+    if (nav && nav.ils) { const y = cy - (nav.hSoll + nav.rwY - st.alt) * PPM; g.fillStyle = MAG; g.beginPath(); g.moveTo(ax, y); g.lineTo(ax + 14, y - 9); g.lineTo(ax + 14, y + 9); g.fill(); }
+    g.restore();
+    g.fillStyle = '#000'; g.beginPath(); g.moveTo(ax + tw, cy - 20); g.lineTo(ax + 8, cy - 20); g.lineTo(ax - 4, cy); g.lineTo(ax + 8, cy + 20); g.lineTo(ax + tw, cy + 20); g.closePath(); g.fill(); g.stroke();
+    txt(String(Math.round(st.alt)), ax + tw / 2 + 4, cy, '#fff', 26);
+    txt('m', ax + tw / 2, cy - ah / 2 - 16, CY, 18);
+    txt('Boden ' + Math.round(st.agl), ax + tw / 2, cy + ah / 2 + 18, st.agl < 30 ? AMB : '#9aa4b0', 18);
+    // Variometer (ganz rechts)
+    const vx = x0 + W - 12 - 28; g.fillStyle = 'rgba(60,66,76,.6)'; g.fillRect(vx, cy - ah * 0.4, 28, ah * 0.8);
+    const vy = cy - Math.max(-10, Math.min(10, st.vs)) / 10 * ah * 0.38;
+    g.strokeStyle = st.vs < -5 ? '#ff4a3a' : '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(vx + 28, cy); g.lineTo(vx + 2, vy); g.stroke();
+    txt(st.vs.toFixed(1), vx + 14, cy - ah * 0.4 - 14, st.vs < -5 ? '#ff4a3a' : '#fff', 17);
+    // Kursband (unten)
+    const hy = y0 + H - 40, hw2 = aw; g.fillStyle = 'rgba(60,66,76,.85)'; g.fillRect(cx - hw2 / 2, hy - 20, hw2, 44);
+    g.save(); g.beginPath(); g.rect(cx - hw2 / 2, hy - 20, hw2, 44); g.clip(); const hd = st.hdg / deg, PPH = 5;
+    g.strokeStyle = '#fff'; g.lineWidth = 2;
+    for (let d = Math.floor((hd - 40) / 5) * 5; d < hd + 40; d += 5) { const x = cx + (d - hd) * PPH; g.beginPath(); g.moveTo(x, hy - 20); g.lineTo(x, hy - 20 + (d % 10 ? 7 : 13)); g.stroke(); if (!(d % 10)) { const n = ((d % 360) + 360) % 360; txt({ 0: 'N', 90: 'O', 180: 'S', 270: 'W' }[n] || String(n / 10), x, hy + 8, '#fff', 18); } }
+    if (nav) { let b = nav.crs / deg - hd; b = ((b + 540) % 360) - 180; const x = cx + Math.max(-hw2 / 2 + 8, Math.min(hw2 / 2 - 8, b * PPH)); g.fillStyle = MAG; g.fillRect(x - 6, hy - 20, 12, 10); }
+    g.restore();
+    g.fillStyle = '#000'; g.fillRect(cx - 34, hy - 44, 68, 26); g.strokeStyle = '#fff'; g.strokeRect(cx - 34, hy - 44, 68, 26);
+    txt(String(Math.round(((hd % 360) + 360) % 360)).padStart(3, '0'), cx, hy - 31, '#fff', 20);
+    // ILS-Rauten
+    if (nav && nav.ils) {
+      const lx = cx - Math.max(-1, Math.min(1, nav.loc / 2.5)) * aw * 0.4, gyy = cy - Math.max(-1, Math.min(1, nav.gs / 40)) * ah * 0.4;
+      g.strokeStyle = '#fff'; g.lineWidth = 2; for (let k = -2; k <= 2; k++) { if (!k) continue; g.beginPath(); g.arc(cx + k * aw * 0.2, cy + ah / 2 - 16, 5, 0, 7); g.stroke(); g.beginPath(); g.arc(cx + aw / 2 - 16, cy + k * ah * 0.2, 5, 0, 7); g.stroke(); }
+      const dia = (x, y) => { g.fillStyle = MAG; g.beginPath(); g.moveTo(x, y - 12); g.lineTo(x + 10, y); g.lineTo(x, y + 12); g.lineTo(x - 10, y); g.closePath(); g.fill(); };
+      dia(lx, cy + ah / 2 - 16); dia(cx + aw / 2 - 16, gyy);
+    }
+    // Modus-Zeile oben
+    g.fillStyle = '#000'; g.fillRect(x0, y0, W, 34);
+    txt(st.thr > 0.02 ? 'GAS ' + Math.round(st.thr * 100) + '%' : 'LEERLAUF', x0 + W * 0.17, y0 + 18, GRN, 19);
+    txt(nav ? (nav.ils ? 'LANDEANFLUG' : 'NAVI') : '—', x0 + W * 0.5, y0 + 18, nav && nav.ils ? MAG : GRN, 19);
+    txt(nav ? 'BAHN ' + nav.rwName : '', x0 + W * 0.83, y0 + 18, CY, 19);
   }
-  function rpm(cx, cy, R, thr, on) {
-    bezel(cx, cy, R, 'DREHZAHL ×100');
-    const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25, max = 30, at = x => A0 + (A1 - A0) * x / max;
-    arcBand(cx, cy, R, at(21), at(27), '#2fb04a'); arcBand(cx, cy, R, at(27), at(30), '#e03a2a');
-    scale(cx, cy, R, A0, A1, max, 5, true);
-    needle(cx, cy, at(on ? 7 + thr * 20 + Math.sin(performance.now() / 70) * 0.15 : 0), R * 0.8);
+  function nd(x0, y0, W, H, st, nav) {
+    screen(x0, y0, W, H);
+    const cx = x0 + W / 2, cy = y0 + H * 0.74, R0 = H * 0.62;
+    const dist = nav ? nav.dist : 0, RNG = dist > 9000 ? 20000 : dist > 4000 ? 10000 : dist > 1800 ? 5000 : 2500, k = R0 / RNG;
+    const fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw), rx = -fz, rz = fx, p = ride.pos;
+    const P = (x, z) => { const dx = x - p.x, dz = z - p.z; return [cx + (dx * rx + dz * rz) * k, cy - (dx * fx + dz * fz) * k]; };
+    g.save(); g.beginPath(); g.rect(x0, y0, W, H); g.clip();
+    // Entfernungsbögen + Kursrose
+    g.strokeStyle = '#3a4350'; g.lineWidth = 2;
+    for (const f of [0.5, 1]) { g.beginPath(); g.arc(cx, cy, R0 * f, Math.PI, 2 * Math.PI); g.stroke(); txt((RNG * f / 1000).toFixed(RNG * f < 2000 ? 1 : 0) + ' km', cx - R0 * f + 8, cy - 14, '#7d8794', 16, 'left', false); }
+    const hd = st.hdg / deg; g.strokeStyle = '#fff';
+    for (let d = 0; d < 360; d += 10) { let a = (d - hd) * deg; if (Math.cos(a) < -0.1) continue; const t = a - Math.PI / 2; g.beginPath(); g.moveTo(cx + Math.cos(t) * R0, cy + Math.sin(t) * R0); g.lineTo(cx + Math.cos(t) * (R0 - (d % 30 ? 8 : 16)), cy + Math.sin(t) * (R0 - (d % 30 ? 8 : 16))); g.stroke();
+      if (!(d % 30)) txt({ 0: 'N', 90: 'O', 180: 'S', 270: 'W' }[d] || String(d / 10), cx + Math.cos(t) * (R0 - 32), cy + Math.sin(t) * (R0 - 32), '#fff', 18); }
+    // Straßen grob (nur wenige, damit es schnell bleibt)
+    if (window.MAP_STREETS && RNG <= 10000) { g.fillStyle = 'rgba(120,130,145,.5)'; let n = 0;
+      for (const r of MAP_STREETS) { if (!Array.isArray(r) || r.length < 4 || n > 1500) continue; if (r[2] < p.x - RNG * 1.3 || r[0] > p.x + RNG * 1.3 || r[3] < p.z - RNG * 1.3 || r[1] > p.z + RNG * 1.3) continue; n++;
+        const c = [P(r[0], r[1]), P(r[2], r[1]), P(r[2], r[3]), P(r[0], r[3])]; g.beginPath(); g.moveTo(c[0][0], c[0][1]); for (let i = 1; i < 4; i++) g.lineTo(c[i][0], c[i][1]); g.closePath(); g.fill(); } }
+    // Flugfelder
+    for (const f of (window.AIRFIELDS || [])) {
+      const [a1, b1] = P(f.a[0], f.a[1]), [a2, b2] = P(f.b[0], f.b[1]);
+      g.strokeStyle = nav && f.name === nav.name ? CY : '#c8d0da'; g.lineWidth = Math.max(4, (f.w || 26) * k); g.beginPath(); g.moveTo(a1, b1); g.lineTo(a2, b2); g.stroke();
+      const mx = (a1 + a2) / 2, my = (b1 + b2) / 2; if (mx > x0 && mx < x0 + W && my > y0 && my < y0 + H) txt(f.name.replace(/^(Flugplatz|Flugfeld|Flughafen|Verkehrsflughafen|Segelflugplatz) /, ''), mx, my + 18, nav && f.name === nav.name ? CY : '#9aa4b0', 16, 'center', false);
+    }
+    // Route: Flugzeug → Anflugpunkt → Schwelle, verlängerte Mittellinie gestrichelt
+    if (nav) {
+      const [tx, ty] = P(nav.tx, nav.tz), [ex, ey] = P(nav.tx - nav.dx * 6000, nav.tz - nav.dz * 6000);
+      g.strokeStyle = MAG; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(ex, ey); g.lineTo(tx, ty); g.stroke(); g.setLineDash([]);
+      g.lineWidth = 4; g.beginPath(); g.moveTo(cx, cy);
+      if (!nav.inCorr) { const [qx, qy] = P(nav.apx, nav.apz); g.lineTo(qx, qy); g.stroke(); g.fillStyle = MAG; g.beginPath(); g.arc(qx, qy, 7, 0, 7); g.fill(); g.beginPath(); g.moveTo(qx, qy); }
+      g.lineTo(tx, ty); g.stroke();
+    }
+    g.restore();
+    // eigenes Flugzeug
+    g.fillStyle = '#ffd23a'; g.beginPath(); g.moveTo(cx, cy - 18); g.lineTo(cx + 14, cy + 12); g.lineTo(cx, cy + 6); g.lineTo(cx - 14, cy + 12); g.closePath(); g.fill();
+    // Kopfzeile
+    g.fillStyle = 'rgba(0,0,0,.8)'; g.fillRect(x0, y0, W, 64);
+    if (nav) {
+      txt(nav.name, x0 + 14, y0 + 20, CY, 21, 'left');
+      txt((nav.dist > 1000 ? (nav.dist / 1000).toFixed(1) + ' km' : Math.round(nav.dist) + ' m') + (st.kmh > 40 ? ' · ' + Math.max(0, Math.round(nav.dist / (st.kmh / 3.6) / 60 * 10) / 10) + ' min' : ''), x0 + W - 14, y0 + 20, '#fff', 21, 'right');
+      txt('Kurs ' + String(Math.round(((nav.crs / deg) % 360 + 360) % 360)).padStart(3, '0') + '°', x0 + 14, y0 + 48, MAG, 19, 'left');
+      txt('N = anderes Flugfeld', x0 + W - 14, y0 + 48, '#7d8794', 16, 'right', false);
+    } else txt('KEIN ZIEL', x0 + W / 2, y0 + 30, '#7d8794', 21);
+    // Tipp unten
+    if (nav && nav.tip) { g.fillStyle = nav.tipCol; g.fillRect(x0, y0 + H - 42, W, 42); txt(nav.tip, x0 + W / 2, y0 + H - 21, '#0a0e14', 21); }
   }
-  function bar(x, y, w, h, val, col, label) {
-    g.fillStyle = '#05070a'; g.fillRect(x, y, w, h); g.strokeStyle = '#3a4048'; g.lineWidth = 2; g.strokeRect(x, y, w, h);
-    g.fillStyle = col; const hh = (h - 4) * Math.max(0, Math.min(1, val)); g.fillRect(x + 2, y + h - 2 - hh, w - 4, hh);
-    g.fillStyle = '#8fa3b5'; g.font = `bold ${Math.round(w * 0.32)}px Arial`; g.textAlign = 'center'; g.fillText(label, x + w / 2, y + h + w * 0.35);
+  function side(x0, y0, W, H, st) {
+    g.fillStyle = '#14171b'; g.fillRect(x0, y0, W, H);
+    const bar = (x, label, val, col, txtv) => { const by = y0 + 50, bh = H * 0.42, bw = 46;
+      g.fillStyle = '#000'; g.fillRect(x, by, bw, bh); g.strokeStyle = '#3a4048'; g.lineWidth = 2; g.strokeRect(x, by, bw, bh);
+      const hh = (bh - 4) * Math.max(0, Math.min(1, val)); g.fillStyle = col; g.fillRect(x + 2, by + bh - 2 - hh, bw - 4, hh);
+      txt(label, x + bw / 2, by - 20, '#9aa4b0', 17); txt(txtv, x + bw / 2, by + bh + 18, '#fff', 18); };
+    const rpmV = st.on ? 700 + st.thr * 2000 + Math.sin(performance.now() / 70) * 8 : 0;
+    bar(x0 + 18, 'U/min', rpmV / 2900, rpmV > 2600 ? '#e03a2a' : GRN, String(Math.round(rpmV / 10) * 10));
+    bar(x0 + 92, 'GAS', st.thr, '#ffd23a', Math.round(st.thr * 100) + '%');
+    bar(x0 + 166, 'KLAPPE', st.flaps, '#9fd8ff', st.flaps > 0.66 ? 'VOLL' : st.flaps > 0.2 ? 'HALB' : 'EIN');
+    const lamp = (i, on, col, label) => { const x = x0 + 252, y = y0 + 58 + i * 50; g.fillStyle = on ? col : '#1e2228'; g.fillRect(x, y, W - 266, 38); g.strokeStyle = '#3a4048'; g.strokeRect(x, y, W - 266, 38); txt(label, x + (W - 266) / 2, y + 19, on ? '#000' : '#5b6572', 15); };
+    lamp(0, st.stall, '#ff4a3a', 'ÜBERZOGEN'); lamp(1, st.low, '#ffb020', 'BODEN!'); lamp(2, st.gear, GRN, 'FAHRWERK'); lamp(3, st.brake, '#ff4a3a', 'BREMSE');
+    const d = new Date(); txt(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'), x0 + W / 2, y0 + H * 0.66, GRN, 28);
+    txt(st.name, x0 + W / 2, y0 + H * 0.77, '#c8d6e2', 19);
+    if (st.cargo) txt(st.cargo, x0 + W / 2, y0 + H * 0.85, '#ffcc33', 16, 'center', false);
+    txt('V = Ansicht · Maus = umschauen', x0 + W / 2, y0 + H * 0.94, '#6b7684', 15, 'center', false);
   }
-  function lamp(x, y, r, on, col, label) {
-    g.fillStyle = on ? col : '#1a1d22'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.strokeStyle = '#3a4048'; g.lineWidth = 2; g.stroke();
-    g.fillStyle = on ? '#fff' : '#6a7684'; g.font = `bold ${Math.round(r * 0.75)}px Arial`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(label, x + r * 1.5, y);
-  }
-
   function drawPanel(st) {
     const W = panel.width, H = panel.height;
-    // Brett
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a2e34'); gr.addColorStop(0.08, '#1b1e22'); gr.addColorStop(1, '#0f1114');
-    g.fillStyle = gr; g.beginPath(); g.moveTo(0, H * 0.18); g.quadraticCurveTo(W / 2, -H * 0.06, W, H * 0.18); g.lineTo(W, H); g.lineTo(0, H); g.fill();
-    g.strokeStyle = '#000'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, H * 0.18); g.quadraticCurveTo(W / 2, -H * 0.06, W, H * 0.18); g.stroke();
-    for (let k = 0; k < 6; k++) { g.fillStyle = '#555b63'; g.beginPath(); g.arc(W * (0.05 + k * 0.18), H * 0.93, 3, 0, 7); g.fill(); }   // Schrauben
-    const R = H * 0.2, y1 = H * 0.06 + R * 1.25, y2 = y1 + R * 2.2, cx0 = W / 2 - R * 1.2;
-    // Sechserpack: oben Fahrt / Horizont / Höhe, unten Kurven-/Kurs / Variometer / Drehzahl
-    airspeed(cx0 - R * 2.35, y1, R, st.kmh, st.P);
-    horizon(cx0, y1, R, st.pitch, st.roll);
-    altimeter(cx0 + R * 2.35, y1, R, st.alt, st.agl);
-    heading(cx0, y2, R, st.hdg);
-    vario(cx0 + R * 2.35, y2, R, st.vs);
-    rpm(cx0 - R * 2.35, y2, R, st.thr, st.on);
-    // rechts: Gas- und Klappenhebel, Warnlampen, Fracht
-    const bx = cx0 + R * 4.1, bw = R * 0.45, bh = R * 2.4;
-    bar(bx, y1 - R * 0.6, bw, bh, st.thr, '#ffcc33', 'GAS');
-    bar(bx + bw * 1.8, y1 - R * 0.6, bw, bh, st.flaps, '#9fd8ff', 'KLAPPE');
-    const lx = bx + bw * 4, lr = R * 0.17;
-    lamp(lx, y1 - R * 0.4, lr, st.stall, '#e03a2a', 'ÜBERZOGEN');
-    lamp(lx, y1 + R * 0.15, lr, st.gear, '#2fb04a', 'FAHRWERK');
-    lamp(lx, y1 + R * 0.7, lr, st.low, '#ff8a00', 'BODENNÄHE');
-    lamp(lx, y1 + R * 1.25, lr, st.brake, '#e03a2a', 'BREMSE');
-    g.fillStyle = '#c8d6e2'; g.font = `bold ${Math.round(R * 0.2)}px Arial`; g.textAlign = 'left';
-    g.fillText(st.name, lx - lr, y2 + R * 0.5);
-    if (st.cargo) { g.fillStyle = '#ffcc33'; g.font = `${Math.round(R * 0.17)}px Arial`; g.fillText(st.cargo, lx - lr, y2 + R * 0.85); }
-    // links: Uhr und Hinweis
-    const ux = cx0 - R * 4.7;
-    if (ux - R * 0.7 > 0) {
-      bezel(ux, y1, R * 0.7, 'UHR'); const d = new Date(), m = d.getMinutes(), h = d.getHours() % 12 + m / 60;
-      needle(ux, y1, -Math.PI / 2 + h / 12 * Math.PI * 2, R * 0.38, '#f2f2f2', 5); needle(ux, y1, -Math.PI / 2 + m / 60 * Math.PI * 2, R * 0.58);
-      g.fillStyle = '#8fa3b5'; g.font = `${Math.round(R * 0.15)}px Arial`; g.textAlign = 'center';
-      g.fillText('V = Ansicht', ux, y2 - R * 0.2); g.fillText('Maus = umschauen', ux, y2 + R * 0.1);
-    }
-  }
-  // Fensterrahmen (Streben) – nur Umriss, Mitte bleibt frei
-  function drawFrame() {
-    const W = frame.width = innerWidth, H = frame.height = innerHeight, f = frame.getContext('2d');
-    f.clearRect(0, 0, W, H); f.fillStyle = 'rgba(22,24,28,.96)';
-    f.beginPath(); f.moveTo(0, 0); f.lineTo(W, 0); f.lineTo(W, H * 0.05); f.quadraticCurveTo(W / 2, H * 0.11, 0, H * 0.05); f.fill();   // Dachkante
-    for (const s of [-1, 1]) { const x = W / 2 + s * W * 0.36; f.beginPath(); f.moveTo(x - s * 10, H * 0.06); f.lineTo(x + s * 14, H * 0.06); f.lineTo(x + s * 60, H * 0.75); f.lineTo(x + s * 30, H * 0.75); f.fill(); }   // A-Säulen
-    f.fillRect(W / 2 - 4, H * 0.07, 8, H * 0.22);   // Mittelstrebe
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a2e34'); gr.addColorStop(1, '#121417');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const nav = window.KZ_FNAVI && KZ_FNAVI.on ? KZ_FNAVI.I : null;
+    pfd(28, 26, 600, H - 52, st, nav);
+    nd(668, 26, 580, H - 52, st, nav);
+    side(1276, 26, W - 1300, H - 52, st);
   }
 
 
@@ -168,11 +184,11 @@
     const C = PIT[type] || PIT.plane, hw = C.hw, s = C.s, grp = new THREE.Group(); grp.visible = false;
     const [ex, ey] = e, px = ex + 0.8 * s;   // Brett: vor dir, Oberkante knapp unter Augenhöhe
     const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.userData.noShadow = true; grp.add(o); return o; };
-    const PW = hw * 2 - 0.04, PH = PW * 0.375, py = ey - 0.14 * s - PH / 2;   // Instrumentenbrett (Bild 1600 × 600)
-    const pnl = add(new THREE.PlaneGeometry(PW, PH), panelMat, px, py, 0); pnl.rotation.set(0, -Math.PI / 2, 0);
-    add(new THREE.BoxGeometry(0.45 * s, 0.03 * s, PW + 0.02), MB, px + 0.15 * s, py + PH / 2 + 0.015 * s, 0);   // Blendschutz (ragt 8 cm über das Brett)
-    add(new THREE.BoxGeometry(0.04, PH, PW), MD, px + 0.03, py, 0);                                         // Rückwand hinter dem Brett
-    add(new THREE.BoxGeometry(0.5 * s, 0.5 * s, PW), MD, px + 0.2 * s, py - PH / 2 - 0.25 * s, 0);          // Unterbau
+    const PW = Math.min(hw * 2 - 0.04, 1.25 * s), PH = PW * 0.375, pz = type === 'plane' ? 0 : e[2] * 0.6, py = ey - 0.14 * s - PH / 2;   // Instrumentenbrett (Bild 1600 × 600)
+    const pnl = add(new THREE.PlaneGeometry(PW, PH), panelMat, px, py, pz); pnl.rotation.set(0, -Math.PI / 2, 0);
+    add(new THREE.BoxGeometry(0.45 * s, 0.03 * s, hw * 2 - 0.04), MB, px + 0.15 * s, py + PH / 2 + 0.015 * s, 0);   // Blendschutz (ragt 8 cm über das Brett)
+    add(new THREE.BoxGeometry(0.04, PH + 0.1, hw * 2 - 0.04), MD, px + 0.03, py - 0.05, 0);                                         // Rückwand hinter dem Brett
+    add(new THREE.BoxGeometry(0.5 * s, 0.5 * s, hw * 2 - 0.04), MD, px + 0.2 * s, py - PH / 2 - 0.25 * s, 0);          // Unterbau
     // Seitenwände bis Fensterunterkante, Boden
     for (const sd of [-1, 1]) {
       add(new THREE.BoxGeometry(2.4 * s, 0.9 * s, 0.05), MD, ex - 0.3 * s, py - 0.25 * s, sd * hw);
@@ -191,13 +207,50 @@
     { const a = new THREE.Vector3(px + 0.15 * s, py + PH / 2 + 0.03, 0), b = new THREE.Vector3(ex + 0.25 * s, top, 0), d = b.clone().sub(a);
       const st = add(new THREE.BoxGeometry(0.035 * s, d.length(), 0.035 * s), MD, (a.x + b.x) / 2, (a.y + b.y) / 2, 0); st.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); }
     // Steuerhorn vor dir (und beim Copiloten)
-    for (const z of type === 'plane' ? [e[2]] : [e[2], -e[2]]) {
+    grp.userData.yokes = [];
+    for (const z of [e[2], -e[2]]) {
       add(new THREE.CylinderGeometry(0.025 * s, 0.025 * s, 0.3 * s, 8), MG, px - 0.12 * s, py - 0.16 * s, z, 0, 0, Math.PI / 2);
-      add(new THREE.BoxGeometry(0.04 * s, 0.05 * s, 0.34 * s), MB, px - 0.28 * s, py - 0.14 * s, z);
-      for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.04 * s, 0.13 * s, 0.045 * s), MB, px - 0.28 * s, py - 0.09 * s, z + sd * 0.17 * s);
+      const yk = new THREE.Group(); yk.position.set(px - 0.28 * s, py - 0.14 * s, z); grp.add(yk); yk.userData.x0 = yk.position.x;
+      const ya = (geo, mat, x, y, zz) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, zz); yk.add(o); };
+      ya(new THREE.BoxGeometry(0.04 * s, 0.05 * s, 0.34 * s), MB, 0, 0, 0);
+      for (const sd of [-1, 1]) ya(new THREE.BoxGeometry(0.04 * s, 0.13 * s, 0.045 * s), MB, 0, 0.05 * s, sd * 0.17 * s);
+      grp.userData.yokes.push(yk);
     }
-    // Gashebel in der Mitte
-    grp.userData.thr = add(new THREE.BoxGeometry(0.03 * s, 0.12 * s, 0.03 * s), MG, px - 0.15 * s, py - 0.12 * s, 0);
+    // Bedienelemente wie in echten Flugzeugen dieser Klasse:
+    //  Kleinflugzeug: Gas-Zugknopf (schwarz) + Gemisch (rot) unten am Brett, Klappenschalter
+    //  Kranich (2 Turboprops): Mittelkonsole zwischen den Sitzen mit 2 Leistungs- + 2 Propellerhebeln, Klappenhebel, Deckenpanel
+    //  Albatros (4 Turboprops): breite Konsole mit 4 Leistungshebeln + 4 Propellerhebeln, Klappen, Trimmrad, großes Deckenpanel
+    const U = grp.userData; U.thr = []; U.flap = null;
+    const knob = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+    if (type === 'plane') {
+      for (const [z, col] of [[-0.06, 0x111111], [0.06, 0xc02020]]) {
+        const k = new THREE.Group(); k.position.set(px - 0.02, py - PH / 2 + 0.04, z); grp.add(k);
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.12, 6), MG); sh.rotation.z = Math.PI / 2; sh.position.x = -0.06; k.add(sh);
+        const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.03, 12), knob(col)); kn.rotation.z = Math.PI / 2; kn.position.x = -0.12; k.add(kn);
+        k.userData.x0 = k.position.x; if (col === 0x111111) U.push = k;
+      }
+    } else {
+      const n = type === 'p4' ? 4 : 2, cw = (type === 'p4' ? 0.42 : 0.3) * s, cl = 0.75 * s, ch = 0.32 * s;
+      const cx = px - 0.05 * s - cl / 2, cyy = py - PH / 2 - 0.12 * s;
+      add(new THREE.BoxGeometry(cl, ch, cw), MD, cx, cyy - ch / 2 + 0.02, 0);                                   // Mittelkonsole
+      add(new THREE.BoxGeometry(cl * 0.9, 0.01, cw * 0.9), MB, cx, cyy + 0.03, 0);                              // Deckplatte
+      const lever = (x, z, col, h) => { const L = new THREE.Group(); L.position.set(x, cyy + 0.03, z); const st = new THREE.Mesh(new THREE.BoxGeometry(0.018 * s, h, 0.018 * s), MG); st.position.y = h / 2; L.add(st);
+        const kn = new THREE.Mesh(new THREE.BoxGeometry(0.04 * s, 0.03 * s, 0.03 * s), knob(col)); kn.position.y = h; L.add(kn); grp.add(L); return L; };
+      for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * (cw * 0.6 / n); U.thr.push(lever(cx + cl * 0.15, z, 0x111111, 0.16 * s)); }             // Leistungshebel
+      for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * (cw * 0.6 / n); lever(cx - cl * 0.12, z, 0x2050c0, 0.12 * s).rotation.z = 0.3; }           // Propellerhebel (blau)
+      U.flap = lever(cx - cl * 0.32, cw * 0.32, 0xdddddd, 0.1 * s);                                                                                    // Klappen
+      const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.09 * s, 0.03 * s, 16), MB); tw.rotation.x = Math.PI / 2; tw.position.set(cx - cl * 0.3, cyy, -cw / 2 - 0.016 * s); grp.add(tw);   // Trimmrad
+      // Deckenpanel mit Schaltern
+      const oc = document.createElement('canvas'); oc.width = 512; oc.height = 256; const o = oc.getContext('2d');
+      o.fillStyle = '#2a2f36'; o.fillRect(0, 0, 512, 256); o.strokeStyle = '#111'; o.lineWidth = 3;
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { const x = 30 + c * 48, y = 34 + r * 58; o.fillStyle = '#111'; o.fillRect(x - 12, y - 14, 24, 28); o.fillStyle = (r + c) % 3 ? '#cfd6de' : '#ffcc33'; o.fillRect(x - 4, y - 18, 8, 18);
+        o.fillStyle = '#9aa4b0'; o.font = '10px Arial'; o.textAlign = 'center'; o.fillText(['LICHT', 'PUMPE', 'ZÜND', 'GEN', 'HEIZ'][(r * 10 + c) % 5], x, y + 24); }
+      o.fillStyle = '#ffd23a'; o.font = 'bold 14px Arial'; o.textAlign = 'left'; o.fillText(n === 4 ? 'MOTOR 1   2   3   4' : 'MOTOR 1   2', 8, 250);
+      const ot = new THREE.CanvasTexture(oc); ot.encoding = THREE.sRGBEncoding; ot.wrapS = THREE.RepeatWrapping; ot.wrapT = THREE.RepeatWrapping; ot.repeat.set(-1, -1); ot.offset.set(1, 1);
+      const ow = (type === 'p4' ? 0.9 : 0.6) * s, ov = new THREE.Mesh(new THREE.PlaneGeometry(ow * 1.6, ow * 0.8), new THREE.MeshBasicMaterial({ map: ot }));
+      ov.rotation.set(Math.PI / 2, 0, 0); ov.rotateZ(-Math.PI / 2); ov.rotateX(-0.35); ov.position.set(ex + 0.15 * s, top - 0.06 * s, 0); grp.add(ov);
+      add(new THREE.BoxGeometry(ow * 1.0, 0.04, ow * 1.7), MD, ex + 0.15 * s, top + 0.01, 0);
+    }
     root.add(grp); return grp;
   }
   const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion(), wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -231,6 +284,11 @@
     if (!m.pcGlass) { m.pcGlass = []; m.root.traverse(o => { if (o.isMesh && o.material && (o.material === (typeof HELI_MAT !== 'undefined' && HELI_MAT.glass) || (o.material.color && o.material.color.getHex() === 0x1d2a36))) m.pcGlass.push(o); }); }
     for (const o of m.pcGlass) o.visible = false;
     if (ride.ctype === 'plane') for (const o of m.root.children) if (o !== m.pcPit && o !== m.prop) o.visible = false;   // Kleinflugzeug: Außenhülle (Nase, Rumpf) ausblenden, sonst verdeckt sie die Sicht
+    { const u = m.pcPit.userData, th = ride.thrl || 0, fl = Math.max(0, 0.35 - Math.min(0.35, th)) / 0.35;
+      for (const L of u.thr || []) L.rotation.z = 0.5 - th * 1.0; if (u.flap) u.flap.rotation.z = -0.4 + fl * 0.8;
+      if (u.push) u.push.position.x = u.push.userData.x0 + th * 0.06;
+      const pin = Math.max(-1, Math.min(1, -(ride.pitch || 0) * 3)), rin = ride.lean || 0;
+      for (const y of u.yokes || []) { y.rotation.x = -rin * 1.6; y.position.x = y.userData.x0 + pin * 0.05; } }
     m.root.updateMatrixWorld();
     camera.position.set(e[0], e[1], e[2]).applyQuaternion(m.root.quaternion).add(m.root.position);
     camera.quaternion.copy(m.root.quaternion).multiply(Q.setFromEuler(E.set(me.pitch, -Math.PI / 2 + rel, 0)));
