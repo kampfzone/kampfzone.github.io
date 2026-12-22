@@ -2,7 +2,7 @@
 /* ======================= Luftfracht (wie die Spedition, nur mit Flugzeugen) =======================
    P → „✈ Luftfracht“: Auftrag annehmen → zum Start-Flugplatz → im Flugzeug auf dem Vorfeld anhalten = beladen
    → fliegen → am Ziel-Flugplatz landen und auf dem Vorfeld anhalten = abliefern. Harte Landungen = Schaden = weniger Lohn.
-   Größere Flugzeuge (Kranich, Albatros) tragen mehr und zahlen mehr; sie werden im Menü freigeschaltet (Fluglizenz).
+   Größere Flugzeuge (Passagierjet, Transporter) tragen mehr und zahlen mehr; sie werden im Menü freigeschaltet (Fluglizenz).
    Alles nur bei dir (localStorage „kz_air“), Geld = deine Coins. */
 (function () {
   const AF = window.AIRFIELDS || [], TK = window.KZ_TRUCK;
@@ -10,12 +10,12 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const byId = id => AF.find(f => f.id === id);
   const BP = window.BIGPLANE || {};
-  const CLS = { 1: { n: 'Kleinflugzeug', t: [0.4, 1.4], k: 1, ct: 'plane' }, 2: { n: 'Kranich', t: [3, 6], k: 2.3, ct: 'p2' }, 3: { n: 'Albatros', t: [10, 22], k: 4.6, ct: 'p4' } };
+  const CLS = { 1: { n: 'Kleinflugzeug', t: [0.4, 1.4], k: 1, ct: 'plane' }, 2: { n: 'Passagierjet', t: [3, 6], k: 2.3, ct: 'p2' }, 3: { n: 'Transporter', t: [10, 22], k: 4.6, ct: 'p4' } };
   const LIC_PRICE = { 2: 25000, 3: 90000 };
   const ST = { lic: { 2: false, 3: false }, jobs: 0, earned: 0, dmg: 0 };
   try { const s = JSON.parse(localStorage.getItem('kz_air') || 'null'); if (s) { Object.assign(ST, s); ST.lic = Object.assign({ 2: false, 3: false }, s.lic || {}); } } catch (e) {}
   const save = () => { try { localStorage.setItem('kz_air', JSON.stringify(ST)); } catch (e) {} };
-  const maxCls = f => f.big ? 3 : 2;   // Albatros nur auf großen Flughäfen
+  const maxCls = f => f.big ? 3 : 2;   // Transporter nur auf großen Flughäfen
   const planeCls = v => v && v.kind === 'plane' && v.ctype !== 'jet' ? (BP[v.ctype] ? BP[v.ctype].cls : 1) : 0;
   const inPlane = () => ride.v >= 0 && planeCls(vehicles[ride.v]) > 0;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);

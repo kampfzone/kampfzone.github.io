@@ -3,7 +3,7 @@
    Wird VOR core.js geladen (Daten + ebene Pisten im Gelände), gebaut wird nach map.js mit buildAirfields().
    - Pisten sind wirklich eben: auf Veitsbronn liefert krepH() auf der Piste eine feste Höhe (sanfte Böschung rundherum),
      darüber liegt ein eigenes Pistennetz. Die Kartendaten (veitsbronn-data, map-veitsbronn) bleiben unverändert.
-   - Kleine Plätze: Kleinflugzeuge. Große Flughäfen: zusätzlich „Kranich“ (zweimotorig) und „Albatros“ (viermotoriger Frachter).
+   - Kleine Plätze: Kleinflugzeuge. Große Flughäfen: zusätzlich Passagierjet (p2) und Militärtransporter (p4).
    - Alle Flugzeuge stehen in MAP_VEHICLES → für alle Spieler gleich. Keine Jets. Eigene Modelle aus einfachen Formen. */
 (function () {
   let MID = 'tokio'; try { MID = new URLSearchParams(location.search).get('map') || 'tokio'; } catch (e) {}
@@ -88,13 +88,13 @@
   /* --- große Flugzeuge: Flugwerte und Modell --- */
   // P: stall/rot = Abhebe-Tempo (m/s), vmax, thrust (Beschleunigung), agil = Wendigkeit, bank = max. Querlage, crashVy = härteste Landung
   window.BIGPLANE = {
-    p2: { name: 'Kranich (zweimotorig)', short: 'Kranich', cls: 2, enter: 9, agil: 0.62, bank: 0.7, crashVy: -5,
+    p2: { name: 'Passagierjet', short: 'Passagierjet', cls: 2, enter: 12, agil: 0.62, bank: 0.7, crashVy: -5,
       P: { stall: 30, rot: 32, vmax: 78, thrust: 3.6, ceil: 420 } },
-    p4: { name: 'Albatros (viermotoriger Frachter)', short: 'Albatros', cls: 3, enter: 14, agil: 0.42, bank: 0.55, crashVy: -4.2,
+    p4: { name: 'Militärtransporter', short: 'Transporter', cls: 3, enter: 14, agil: 0.42, bank: 0.55, crashVy: -4.2,
       P: { stall: 34, rot: 37, vmax: 86, thrust: 3.15, ceil: 480 } },
   };
   for (const f of ['p2', 'p4']) { const bp = BIGPLANE[f]; let K = null;   // Kamera/Sitz: erst später (VK kommt aus vehicles.js)
-    Object.defineProperty(bp, 'K', { get: () => K || (K = Object.assign({}, VK.plane, { name: bp.short, camD: f === 'p4' ? 36 : 22, camH: f === 'p4' ? 9 : 5.5, up: f === 'p4' ? 2.6 : 1.6, exitSide: f === 'p4' ? 6 : 4.5, farDraw: 700 })) }); }
+    Object.defineProperty(bp, 'K', { get: () => K || (K = Object.assign({}, VK.plane, { name: bp.short, camD: f === 'p4' ? 40 : 31, camH: f === 'p4' ? 9.5 : 7.5, up: f === 'p4' ? 2.6 : 1.6, exitSide: f === 'p4' ? 6 : 4.5, farDraw: 700 })) }); }
   const FWD = new THREE.MeshStandardMaterial({ color: 0x4a4e54, roughness: 0.6, metalness: 0.4 });
   const GLASS = new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.1, metalness: 0.6 });
   const TIRE_M = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
@@ -234,7 +234,7 @@
       const list = typeof f.planes === 'number' ? Array.from({ length: f.planes }, (_, k) => ({ c: 'plane', s: 40 + k * 22, q: 1 })) : (f.planes || []);
       for (const p of list) {
         let x = p.x, z = p.z, yaw = p.yaw;
-        if (x === undefined) { const span = p.c === 'p4' ? 40 : p.c === 'p2' ? 22 : 11; [x, z] = f.P(p.s, f.side * (f.w / 2 + 6 + span / 2 + 2)); yaw = f.yaw; }
+        if (x === undefined) { const span = p.c === 'p4' ? 42 : p.c === 'p2' ? 31 : 11; [x, z] = f.P(p.s, f.side * (f.w / 2 + 6 + span / 2 + 2)); yaw = f.yaw; }
         const v = { x, z, y: GH(x, z) + 0.3, yaw, kind: 'plane' }; if (p.c !== 'plane') v.ctype = p.c;
         MAP_VEHICLES.push(v);
       }
