@@ -75,33 +75,33 @@
   const deg = a => ((Math.round(a * 180 / Math.PI) % 360) + 360) % 360;
   function draw(I) {
     const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
-    g.fillStyle = 'rgba(10,14,20,0.78)'; g.strokeStyle = '#24b7ff'; g.lineWidth = 3;
+    g.fillStyle = 'rgba(4,10,20,0.9)'; g.strokeStyle = '#28baff'; g.lineWidth = 3;
     g.beginPath(); g.roundRect ? g.roundRect(2, 2, W - 4, H - 4, 18) : g.rect(2, 2, W - 4, H - 4); g.fill(); g.stroke();
-    g.textAlign = 'left'; g.fillStyle = '#24b7ff'; g.font = 'bold 30px sans-serif'; g.fillText('✈ FLUGNAVI', 22, 44);
-    g.fillStyle = '#9aa4b0'; g.font = '20px sans-serif'; g.textAlign = 'right'; g.fillText('N = anderes Flugfeld', W - 22, 42);
+    g.textAlign = 'left'; g.fillStyle = '#28baff'; g.font = 'bold 30px sans-serif'; g.fillText('✈ FLUGNAVI', 22, 44);
+    g.fillStyle = '#9fb5ca'; g.font = '20px sans-serif'; g.textAlign = 'right'; g.fillText('N = anderes Flugfeld', W - 22, 42);
     g.textAlign = 'left'; g.fillStyle = '#fff'; g.font = 'bold 25px sans-serif'; g.fillText(I.name, 22, 82);
     g.fillStyle = '#cfd6de'; g.font = '22px sans-serif';
     g.fillText(`Bahn ${String(Math.round(deg(I.rwHdg) / 10) || 36).padStart(2, '0')} · ${Math.round(I.L)} m`, 22, 112);
     g.textAlign = 'right'; g.fillText(I.dist > 1000 ? (I.dist / 1000).toFixed(1) + ' km' : Math.round(I.dist) + ' m', W - 22, 112);
     // Richtungspfeil zum Anflugpunkt
     const cx = 92, cy = 200, rr = 62;
-    g.strokeStyle = '#3a4350'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke();
-    g.save(); g.translate(cx, cy); g.rotate(I.turn); g.fillStyle = Math.abs(I.turn) < 0.12 ? '#4cff6a' : '#24b7ff';
+    g.strokeStyle = '#25415d'; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, rr, 0, 7); g.stroke();
+    g.save(); g.translate(cx, cy); g.rotate(I.turn); g.fillStyle = Math.abs(I.turn) < 0.12 ? '#65e6a8' : '#28baff';
     g.beginPath(); g.moveTo(0, -rr + 6); g.lineTo(22, -rr + 40); g.lineTo(8, -rr + 40); g.lineTo(8, rr - 14); g.lineTo(-8, rr - 14); g.lineTo(-8, -rr + 40); g.lineTo(-22, -rr + 40); g.closePath(); g.fill(); g.restore();
     g.textAlign = 'center'; g.fillStyle = '#cfd6de'; g.font = '20px sans-serif'; g.fillText('Kurs ' + String(deg(I.crs)).padStart(3, '0') + '°', cx, cy + rr + 28);
     // ILS: Leitstrahl + Gleitpfad
     const bx = 200, by = 140, bw = 230, bh = 140, mx = bx + bw / 2, my = by + bh / 2;
-    g.fillStyle = '#0c1218'; g.fillRect(bx, by, bw, bh); g.strokeStyle = '#3a4350'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
+    g.fillStyle = '#071321'; g.fillRect(bx, by, bw, bh); g.strokeStyle = '#25415d'; g.lineWidth = 2; g.strokeRect(bx, by, bw, bh);
     g.fillStyle = '#56606c'; for (let k = -2; k <= 2; k++) { if (!k) continue; g.beginPath(); g.arc(mx + k * bw / 6, my, 4, 0, 7); g.fill(); g.beginPath(); g.arc(mx, my + k * bh / 6, 4, 0, 7); g.fill(); }
     g.strokeStyle = '#56606c'; g.beginPath(); g.moveTo(mx - 14, my); g.lineTo(mx + 14, my); g.moveTo(mx, my - 14); g.lineTo(mx, my + 14); g.stroke();
     if (I.ils) {
       const lx = mx + Math.max(-1, Math.min(1, -I.loc / 2.5)) * bw / 2 * 0.92, gyy = my + Math.max(-1, Math.min(1, -I.gs / 60)) * bh / 2 * 0.9;
-      g.strokeStyle = Math.abs(I.loc) < 0.8 ? '#4cff6a' : '#4f9dff'; g.lineWidth = 5; g.beginPath(); g.moveTo(lx, by + 6); g.lineTo(lx, by + bh - 6); g.stroke();
-      g.strokeStyle = Math.abs(I.gs) < 15 ? '#4cff6a' : '#4f9dff'; g.beginPath(); g.moveTo(bx + 6, gyy); g.lineTo(bx + bw - 6, gyy); g.stroke();
-    } else { g.fillStyle = '#9aa4b0'; g.font = '19px sans-serif'; g.fillText('Leitstrahl ab 4 km', mx, my + 7); }
-    g.fillStyle = '#9aa4b0'; g.font = '17px sans-serif'; g.fillText('Linie = wo die Bahn ist', mx, by + bh + 22);
+      g.strokeStyle = Math.abs(I.loc) < 0.8 ? '#65e6a8' : '#62a8ff'; g.lineWidth = 5; g.beginPath(); g.moveTo(lx, by + 6); g.lineTo(lx, by + bh - 6); g.stroke();
+      g.strokeStyle = Math.abs(I.gs) < 15 ? '#65e6a8' : '#62a8ff'; g.beginPath(); g.moveTo(bx + 6, gyy); g.lineTo(bx + bw - 6, gyy); g.stroke();
+    } else { g.fillStyle = '#9fb5ca'; g.font = '19px sans-serif'; g.fillText('Leitstrahl ab 4 km', mx, my + 7); }
+    g.fillStyle = '#9fb5ca'; g.font = '17px sans-serif'; g.fillText('Linie = wo die Bahn ist', mx, by + bh + 22);
     // Soll-Werte
-    let y = 360; const row = (k, v, ok) => { g.textAlign = 'left'; g.fillStyle = '#9aa4b0'; g.font = '22px sans-serif'; g.fillText(k, 22, y); g.textAlign = 'right'; g.fillStyle = ok === undefined ? '#fff' : ok ? '#4cff6a' : '#24b7ff'; g.font = 'bold 23px sans-serif'; g.fillText(v, W - 22, y); y += 34; };
+    let y = 360; const row = (k, v, ok) => { g.textAlign = 'left'; g.fillStyle = '#9fb5ca'; g.font = '22px sans-serif'; g.fillText(k, 22, y); g.textAlign = 'right'; g.fillStyle = ok === undefined ? '#fff' : ok ? '#65e6a8' : '#28baff'; g.font = 'bold 23px sans-serif'; g.fillText(v, W - 22, y); y += 34; };
     row('Höhe über Bahn', Math.round(I.hRw) + ' m  (soll ' + Math.round(I.hSoll) + ')', Math.abs(I.hRw - I.hSoll) < Math.max(15, I.hSoll * 0.25));
     row('Fahrt', Math.round(I.kmh) + ' km/h  (soll ' + I.vSoll + ')', Math.abs(I.kmh - I.vSoll) < 25);
     row('Sinken', I.vs.toFixed(1) + ' m/s  (soll ' + I.vsSoll.toFixed(1) + ')', Math.abs(I.vs - I.vsSoll) < 1.6);
@@ -145,12 +145,12 @@
     const loc = Math.atan2(cross, Math.max(50, along)) * 180 / Math.PI;   // Grad neben dem Leitstrahl
     const gs = hRw - hSoll;
     const vsSoll = inCorr ? -(ride.planeV || 0) * SLOPE : 0;
-    let tip, tipCol = '#24b7ff';
+    let tip, tipCol = '#28baff';
     const onRw = Math.abs(cross) < (f.w || 26) / 2 + 4 && along < 60 && along > -r.L;
-    if (gnd && onRw && kmh > 15) { tip = kmh > 60 ? 'Gelandet! Gas weg, mit S bremsen' : 'Gut gelandet – langsam ausrollen'; tipCol = '#4cff6a'; }
+    if (gnd && onRw && kmh > 15) { tip = kmh > 60 ? 'Gelandet! Gas weg, mit S bremsen' : 'Gut gelandet – langsam ausrollen'; tipCol = '#65e6a8'; }
     else if (gnd) { tip = dist < 400 ? 'Auf der Bahn ausrichten und Gas geben' : 'Am Boden – zum Start Gas geben'; tipCol = '#9fd3ff'; }
     else if (!inCorr) tip = Math.abs(turn) > 0.3 ? `Zum Anflugpunkt fliegen: ${turn > 0 ? 'rechts' : 'links'} drehen` : `Geradeaus – Anflugpunkt in ${(Math.hypot(ax - p.x, az - p.z) / 1000).toFixed(1)} km`;
-    else if (along < 120 && hRw < 25) { tip = Math.abs(S.vs) > 2.2 ? 'Zu schnell runter! Nase leicht hoch (Abfangen)' : 'Abfangen – Nase leicht hoch, Gas weg'; tipCol = Math.abs(S.vs) > 2.2 ? '#ff5964' : '#4cff6a'; }
+    else if (along < 120 && hRw < 25) { tip = Math.abs(S.vs) > 2.2 ? 'Zu schnell runter! Nase leicht hoch (Abfangen)' : 'Abfangen – Nase leicht hoch, Gas weg'; tipCol = Math.abs(S.vs) > 2.2 ? '#ff5964' : '#65e6a8'; }
     else if (Math.abs(loc) > 2.5) tip = `Leitstrahl ist ${cross > 0 ? 'links' : 'rechts'} – ${cross > 0 ? 'links' : 'rechts'} drehen`;
     else if (gs > 40) tip = 'Viel zu hoch – Gas weg, Nase runter';
     else if (gs > 15) tip = 'Etwas zu hoch – weniger Gas';
@@ -158,9 +158,9 @@
     else if (gs < -10) tip = 'Etwas zu tief – mehr Gas';
     else if (kmh > vSoll + 35) tip = 'Zu schnell – Gas weg';
     else if (kmh < vSoll - 20) { tip = 'Zu langsam! Gas geben'; tipCol = '#ff5964'; }
-    else { tip = 'Perfekt – genau auf dem Gleitpfad'; tipCol = '#4cff6a'; }
+    else { tip = 'Perfekt – genau auf dem Gleitpfad'; tipCol = '#65e6a8'; }
     // Ringe einfärben
-    const ok = Math.abs(loc) < 1.5 && Math.abs(gs) < 15 ? 0x4cff6a : Math.abs(loc) < 3 && Math.abs(gs) < 35 ? 0x24b7ff : 0xff5050;
+    const ok = Math.abs(loc) < 1.5 && Math.abs(gs) < 15 ? 0x4cff6a : Math.abs(loc) < 3 && Math.abs(gs) < 35 ? 0xffd040 : 0xff5050;
     for (const m of rings) { m.material.color.setHex(ok); const dd = Math.hypot(m.position.x - p.x, m.position.z - p.z); m.visible = !gnd && dd < 4500 && (m.position.x - p.x) * fx + (m.position.z - p.z) * fz > -10; }
     updPapi(r, f);
     S.I = { name: f.name, dist, crs, ils, loc, gs, hSoll, rwY: r.y, vSoll, rwName: String(Math.round(deg(rwHdg) / 10) || 36).padStart(2, '0'), tx: r.tx, tz: r.tz, dx: r.dx, dz: r.dz, inCorr, apx: r.tx - r.dx * 1800, apz: r.tz - r.dz * 1800, tip, tipCol };
