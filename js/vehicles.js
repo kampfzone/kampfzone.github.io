@@ -825,7 +825,7 @@ const vehicles = MAP_VEHICLES.map((v, i) => {
   const kind = v.kind || 'moped';
   // Autotyp: an Drift-Strecken Drift-Autos, sonst abwechselnd Drift / Rennwagen / Muscle-Car (für alle Spieler gleich)
   const ctype = kind === 'car' ? (v.ctype || ['drift', 'race', 'muscle'][i % 3]) : kind === 'plane' || kind === 'tank' ? (v.ctype || null) : null;
-  const m = kind === 'tank' ? (ctype === 'gustav' ? makeGustav(v) : makeTank()) : kind === 'heli' ? makeHeli() : kind === 'plane' ? (ctype === 'jet' ? makeJet(i, v.jt) : window.BIGPLANE && BIGPLANE[ctype] ? makeBigPlane(i, ctype) : makePlane(i)) : kind !== 'car' ? makeMoped(MOPED_PAINTS[i % MOPED_PAINTS.length])
+  const m = kind === 'tank' ? (ctype === 'gustav' ? makeGustav(v) : makeTank()) : kind === 'heli' ? makeHeli() : kind === 'plane' ? (ctype === 'jet' ? makeJet(i, v.jt) : window.BIGPLANE && BIGPLANE[ctype] ? makeBigPlane(i, ctype) : window.makeSmallPlane ? makeSmallPlane(i) : makePlane(i)) : kind !== 'car' ? makeMoped(MOPED_PAINTS[i % MOPED_PAINTS.length])
     : ctype === 'truck' && window.makeTruck ? makeTruck(i)   // Spedition (truck.js)
     : ctype === 'f1' ? makeF1(F1_PAINTS[i % 4])
     : ctype === 'race' ? makeCar(RACE_PAINTS[i % 4], SILVER_RIM, 'race')
@@ -1029,6 +1029,7 @@ function startRide(i) {
   ride.wh = 0; ride.whT = 0; ride.whV = 0;
   ride.kind = v.kind; const K = VK[v.kind]; ride.h = K.h; ride.r = K.r; ride.runT = {};
   ride.cvx = 0; ride.cvz = 0; ride.yawRate = 0; ride.steerS = 0; ride.slip = 0; ride.ax = 0; ride.wspin = 0; ride.wR = 0; ride.gasS = 0; DRIFT.pts = 0; DRIFT.time = 0; lastSkid = null;
+  flySmoothReset();
   me.scoped = false; me.trigger = false; me.sprintTap = false; me.rideAimT = -9;
   me.yaw = ride.yaw - Math.PI / 2; me.pitch = -0.15;
   if (!myRider) { const mp = world.players[myId] || {}; myRider = makeAvatar({ id: '__me', name: '', color: mp.color || '#ffcc33', team: mp.team, w: me.weapon }); myRider.label.visible = false; myRider.parts.forEach(p => p.userData = {}); }
@@ -1412,6 +1413,23 @@ function planeThrottle(cur, thr, dt) {
   const tgt = Math.max(0, thr), rate = cur < tgt ? 0.9 : thr < 0 ? 1.4 : 0.5;
   return cur < tgt ? Math.min(tgt, cur + rate * dt) : Math.max(tgt, cur - rate * dt);
 }
+/* ---------- Weiche Flugsteuerung: Ruder, Rollen und Drehen bauen sich sanft auf und klingen sanft ab, bei jeder Bildrate gleich ----------
+   pE = Höhenruder (-1…1), pLR = Rollgeschwindigkeit, pYR = Drehgeschwindigkeit, pTd = gerade aufgesetzt (Ziehen hebt nicht sofort wieder ab),
+   pLvl = Ausrichten (Jet), camDist = Kameraabstand, camFree = freier Blick (Jet) */
+function flySmoothReset() { ride.pE = 0; ride.pLR = 0; ride.pYR = 0; ride.pTd = false; ride.pLvl = 0; ride.camDist = undefined; ride.camFree = 0; }
+const ease = (k, dt) => 1 - Math.exp(-k * dt);
+// Querlage zum Ziel: gedämpfte Feder (schwingt nicht über), exakt gerechnet → unabhängig von der Bildrate
+function leanTo(target, w, dt) {
+  const e = ride.lean - target, c = ((ride.pLR || 0) + w * e) * dt, x = Math.exp(-w * dt);
+  ride.pLR = ((ride.pLR || 0) - w * c) * x; ride.lean = target + (e + c) * x;
+}
+// Kamera-Abstand: vor einem Hindernis sofort näher ran, danach langsam wieder zurück (kein Springen)
+function flyCamDist(target, dir, want, dt) {
+  const hit = rayMap(target, dir, want + 0.3), d = hit ? Math.max(1.5, hit.dist - 0.3) : want, c = ride.camDist === undefined ? d : ride.camDist;
+  return ride.camDist = d < c ? d : c + (d - c) * ease(3, dt);
+}
+// Kamera folgt nach dem Umschauen nicht ruckartig, sondern nimmt langsam wieder Fahrt auf
+const camFollow = () => Math.max(0, Math.min(1, (performance.now() - ride.lastMouse - 900) / 800));
 function jetAxes() {
   const c = new THREE.Vector3(ride.pos.x, ride.pos.y + JET_PIVOT, ride.pos.z);
   if (ride.air && ride.q) return { c, fwd: new THREE.Vector3(1, 0, 0).applyQuaternion(ride.q), right: new THREE.Vector3(0, 0, 1).applyQuaternion(ride.q), up: new THREE.Vector3(0, 1, 0).applyQuaternion(ride.q) };
@@ -1495,7 +1513,7 @@ function jetWeapons(onG) {
    in Schräglage ziehen = enge Kurve, dauerhaft ziehen = Looping, A/D halten = Rolle. Ohne Querruder richtet er sich
    aus leichter Schräglage langsam waagerecht aus (nicht im Looping oder Rückenflug). Am Boden rollt er wie bisher. */
 const AX_X = new THREE.Vector3(1, 0, 0), AX_Y = new THREE.Vector3(0, 1, 0), AX_Z = new THREE.Vector3(0, 0, 1);
-const _jq = new THREE.Quaternion(), _jeu = new THREE.Euler(0, 0, 0, 'YXZ'), _jfw = new THREE.Vector3(), _jup = new THREE.Vector3(), _jri = new THREE.Vector3(), _jm4 = new THREE.Matrix4();
+const _jq = new THREE.Quaternion(), _jfq = new THREE.Quaternion(), _jeu = new THREE.Euler(0, 0, 0, 'YXZ'), _jfw = new THREE.Vector3(), _jup = new THREE.Vector3(), _jri = new THREE.Vector3(), _jm4 = new THREE.Matrix4();
 function jetRide(dt) {
   const K = JET_K, P = JET;
   let thr = (keys.KeyW || keys.Gas ? 1 : 0) - (keys.KeyS ? 1 : 0), steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
@@ -1514,15 +1532,15 @@ function jetRide(dt) {
     v += (ride.thrl * T - v * v * (T / (VM * VM)) - 0.6) * dt;
     if (thr < 0) v -= 14 * dt;
     v = Math.max(0, v);
-    ride.yaw += steer * 0.7 * Math.min(1, v / 4) * Math.max(0.25, 1 - v / 70) * dt;
-    const want = pull > 0 && v > P.rot ? 0.16 : 0;
-    ride.pitch = (ride.pitch || 0) + (want - (ride.pitch || 0)) * Math.min(1, 4 * dt); ride.lean = 0;
+    ride.pYR += (steer * 0.7 * Math.min(1, v / 4) * Math.max(0.25, 1 - v / 70) - ride.pYR) * ease(8, dt); ride.yaw += ride.pYR * dt;
+    const vyG = groundPitch(pull, v, P.rot, 0.7, 0.16, 3, dt); leanTo(0, 6, dt);
     const cp = Math.cos(ride.pitch);
-    ride.vel.set(Math.cos(ride.yaw) * v * cp, v > P.rot ? v * Math.sin(ride.pitch) : 0, -Math.sin(ride.yaw) * v * cp);
+    ride.vel.set(Math.cos(ride.yaw) * v * cp, vyG, -Math.sin(ride.yaw) * v * cp);
     moveBody(ride, ride.vel.x * dt, ride.vel.y * dt, ride.vel.z * dt);
+    if (vyG <= 0.01) { const g2 = groundH(ride.pos.x, ride.pos.z, ride.pos.y); if (ride.pos.y - g2 < 1.5) ride.pos.y = g2; }   // Bodenwellen: Räder bleiben unten
     if (ride.blocked && v > 8) crash = true;
     if (ride.pos.y - groundH(ride.pos.x, ride.pos.z, ride.pos.y) > 0.3) {   // abgehoben → freie Flugsteuerung
-      ride.air = true; q.setFromEuler(_jeu.set(ride.lean, ride.yaw, ride.pitch, 'YXZ')); ride.pitchRate = 0; ride.rollRate = 0;
+      ride.air = true; q.setFromEuler(_jeu.set(ride.lean, ride.yaw, ride.pitch, 'YXZ')); ride.pitchRate = ride.pE * 0.7; ride.rollRate = 0; ride.pYR = 0; ride.pLvl = 0;
     }
   } else {
     // --- in der Luft ---
@@ -1530,14 +1548,16 @@ function jetRide(dt) {
     const auth = Math.max(0.2, Math.min(1, (v - 25) / 35));   // Ruder wirken erst mit Fahrt
     const pr = pull > 0 ? 1.9 * pull * auth : 0.95 * pull * auth;            // Ziehen bis 1,9 rad/s → Kurvenradius ~55 m bei 400 km/h
     const rr = -steer * 3.4 * Math.min(1, 0.4 + v / 80);                    // Rolle: volle Umdrehung in ~1,9 s
-    ride.pitchRate = (ride.pitchRate || 0) + (pr - (ride.pitchRate || 0)) * Math.min(1, 7 * dt);
-    ride.rollRate = (ride.rollRate || 0) + (rr - (ride.rollRate || 0)) * Math.min(1, 9 * dt);
+    ride.pitchRate = (ride.pitchRate || 0) + (pr - (ride.pitchRate || 0)) * ease(5, dt);
+    ride.rollRate = (ride.rollRate || 0) + (rr - (ride.rollRate || 0)) * ease(5.5, dt);
     q.multiply(_jq.setFromAxisAngle(AX_X, ride.rollRate * dt)).multiply(_jq.setFromAxisAngle(AX_Z, ride.pitchRate * dt));
     const bank = Math.asin(Math.max(-1, Math.min(1, -_jri.y)));          // > 0 = rechte Fläche unten
-    if (_jup.y > -0.1 && Math.abs(_jfw.y) < 0.85)   // Schräglage allein lenkt schon in die Kurve (90° gekippt ≈ 22°/s bei 400 km/h)
-      q.premultiply(_jq.setFromAxisAngle(AX_Y, -Math.sin(bank) * 9.81 / Math.max(v, 30) * 4 * dt));
-    if (_jup.y > 0.25 && Math.abs(_jfw.y) < 0.8 && !steer && Math.abs(bank) < 1.1)   // ohne A/D langsam waagerecht (nicht im Looping/Rückenflug)
-      q.multiply(_jq.setFromAxisAngle(AX_X, -bank * 1.1 * dt));
+    const c01 = x => Math.max(0, Math.min(1, x)), turnW = c01((_jup.y + 0.25) * 4) * c01((0.95 - Math.abs(_jfw.y)) * 5);   // weich ein-/ausblenden statt an/aus
+    if (turnW > 0)   // Schräglage allein lenkt schon in die Kurve (90° gekippt ≈ 22°/s bei 400 km/h)
+      q.premultiply(_jq.setFromAxisAngle(AX_Y, -Math.sin(bank) * 9.81 / Math.max(v, 30) * 4 * turnW * dt));
+    const lvl = _jup.y > 0.15 ? c01(1 - Math.abs(steer) * 4) * c01((0.9 - Math.abs(_jfw.y)) * 5) * c01((1.25 - Math.abs(bank)) * 3.3) : 0;   // ohne A/D langsam waagerecht (nicht im Looping/Rückenflug)
+    ride.pLvl = (ride.pLvl || 0) + (lvl - (ride.pLvl || 0)) * ease(lvl > (ride.pLvl || 0) ? 2.5 : 8, dt);
+    q.multiply(_jq.setFromAxisAngle(AX_X, -bank * 1.1 * ride.pLvl * dt));
     const lift = Math.min(1.3, (v / P.stall) ** 2);
     if (lift < 0.85) {   // Strömungsabriss: Nase fällt nach unten
       _jm4.identity(); const ax = new THREE.Vector3().crossVectors(_jfw, new THREE.Vector3(0, -1, 0));
@@ -1565,7 +1585,8 @@ function jetRide(dt) {
     if (ride.pos.y - groundH(ride.pos.x, ride.pos.z, ride.pos.y) < 0.05 && !crash) {
       if (_jup.y > 0.9 && _jfw.y > -0.22 && vyBefore > -8) {
         landed = true; ride.air = false;
-        ride.yaw = Math.atan2(-_jfw.z, _jfw.x); ride.pitch = 0; ride.lean = 0; v = Math.hypot(ride.vel.x, ride.vel.z);
+        _jeu.setFromQuaternion(q, 'YXZ'); ride.lean = _jeu.x; ride.yaw = _jeu.y; ride.pitch = _jeu.z;   // Nase und Flächen senken sich danach sanft (nicht mehr sofort 0)
+        ride.pE = 0; ride.pLR = 0; ride.pYR = 0; ride.pTd = true; v = Math.hypot(ride.vel.x, ride.vel.z);
         sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet');
       } else crash = true;
     }
@@ -1575,7 +1596,7 @@ function jetRide(dt) {
     sndThud(1); me.shake = Math.max(me.shake, 1);
     for (let k = 0; k < 8; k++) puff(new THREE.Vector3(ride.pos.x + rnd(-2, 2), ride.pos.y + 1, ride.pos.z + rnd(-2, 2)), k % 2 ? 0x333333 : 0xff8a20, 0.8, 1.6, new THREE.Vector3(rnd(-2, 2), 2, rnd(-2, 2)), { opacity: 0.7, grow: 3 });
     showMsg('💥 BRUCHLANDUNG! Der Jet ist wieder heil – flacher und langsamer aufsetzen');
-    v = 0; ride.thrl = 0; ride.pitch = 0; ride.lean = 0; ride.air = false; ride.pitchRate = 0; ride.rollRate = 0;
+    v = 0; ride.thrl = 0; ride.pitch = 0; ride.lean = 0; ride.air = false; ride.pitchRate = 0; ride.rollRate = 0; flySmoothReset();
     _jfw.copy(AX_X).applyQuaternion(q); ride.yaw = Math.atan2(-_jfw.z, _jfw.x);
     ride.pos.y = groundH(ride.pos.x, ride.pos.z, ride.pos.y + 300);
   }
@@ -1587,31 +1608,41 @@ function jetRide(dt) {
   // Kamera: folgt dem Jet in jeder Lage (auch kopfüber im Looping); Maus bewegt = kurz frei umschauen
   if (!ride.air) q.setFromEuler(_jeu.set(ride.lean, ride.yaw, ride.pitch, 'YXZ'));
   if (!ride.camQ) ride.camQ = q.clone();
-  ride.camQ.slerp(q, Math.min(1, dt * 5));
+  ride.camQ.slerp(q, ease(5, dt));
   const free = performance.now() - ride.lastMouse < 900;
   _jfw.copy(AX_X).applyQuaternion(ride.camQ); _jup.copy(AX_Y).applyQuaternion(ride.camQ);
   const target = new THREE.Vector3(ride.pos.x, ride.pos.y + 1.7, ride.pos.z);
-  if (free) {
-    const back = new THREE.Vector3(Math.sin(me.yaw) * Math.cos(me.pitch), -Math.sin(me.pitch), Math.cos(me.yaw) * Math.cos(me.pitch));
-    let dist = K.camD; const hit = rayMap(target, back, dist + 0.3); if (hit) dist = Math.max(1.5, hit.dist - 0.3);
-    camera.position.copy(target).addScaledVector(back, dist);
-    camera.rotation.set(me.pitch, me.yaw, 0);
-  } else {
-    const off = _jfw.clone().multiplyScalar(-K.camD).addScaledVector(_jup, 3.2), dist = off.length(), dir = off.clone().divideScalar(dist);
-    const hit = rayMap(target, dir, dist + 0.3), d = hit ? Math.max(1.5, hit.dist - 0.3) : dist;
-    camera.position.copy(target).addScaledVector(dir, d);
+  {
     // Blick knapp über den Jet nach vorne (Fadenkreuz = Schussrichtung), Horizont kippt mit dem Jet
-    const look = _jfw.clone().multiplyScalar(60).addScaledVector(_jup, 1.5).add(target).sub(camera.position).normalize();
-    const xA = new THREE.Vector3().crossVectors(_jup, look.clone().negate()).normalize(), yA = new THREE.Vector3().crossVectors(look.clone().negate(), xA);
-    _jm4.makeBasis(xA, yA, look.clone().negate()); camera.quaternion.setFromRotationMatrix(_jm4);
-    me.yaw = Math.atan2(-look.x, -look.z); me.pitch = Math.asin(Math.max(-1, Math.min(1, look.y)));   // freier Blick startet von hier
+    const look = _jfw.clone().multiplyScalar(60 + K.camD).addScaledVector(_jup, 1.5 - 3.2).normalize(), bk = look.clone().negate();
+    const xA = new THREE.Vector3().crossVectors(_jup, bk).normalize(), yA = new THREE.Vector3().crossVectors(bk, xA);
+    const chase = _jq.setFromRotationMatrix(_jm4.makeBasis(xA, yA, bk));
+    // camFree: 0 = Verfolger, 1 = freier Blick, 2 = auf dem Weg zurück. Beim Wechsel schwenkt die Kamera von da, wo sie gerade ist, weich hinüber
+    if (free && ride.camFree !== 1) { ride.camFree = 1; ride.camT = 0; } else if (!free && ride.camFree === 1) { ride.camFree = 2; ride.camT = 0; }
+    if (ride.camFree) {
+      ride.camT += dt;
+      const to = free ? _jfq.setFromEuler(_jeu.set(me.pitch, me.yaw, 0, 'YXZ')) : chase;
+      camera.quaternion.slerp(to, ease((free ? 8 : 3) + 30 * ride.camT * ride.camT, dt));
+      if (!free && camera.quaternion.angleTo(chase) < 0.02) ride.camFree = 0;
+    } else { camera.quaternion.copy(chase); me.yaw = Math.atan2(-look.x, -look.z); me.pitch = Math.asin(Math.max(-1, Math.min(1, look.y))); }   // freier Blick startet von hier
+    const dir = new THREE.Vector3(0, 2.8, K.camD).applyQuaternion(camera.quaternion), dist = dir.length(); dir.divideScalar(dist);
+    camera.position.copy(target).addScaledVector(dir, flyCamDist(target, dir, dist, dt));
   }
   me.shake = Math.max(0, me.shake - dt * 1.6);
   if (ab) me.shake = Math.max(me.shake, 0.04);
-  camera.fov += ((fovBase + Math.min(15, v * 0.11)) - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
+  camera.fov += ((fovBase + Math.min(15, v * 0.11)) - camera.fov) * ease(6, dt); camera.updateProjectionMatrix();
   engineSound(true, v, ride.thrl + (ab ? 0.35 : 0), 'jet');
   jetWeapons(nowOnG);
   viewKnife.visible = false; viewNade.visible = false; viewGun.visible = false;
+}
+// Am Boden: Nase heben erst ab Abhebetempo, nach dem Aufsetzen sanft senken. Liefert das Steigen (m/s) beim Abheben
+function groundPitch(pull, v, rot, rate, max, down, dt) {
+  if (ride.pTd && ride.pE < 0.05 && (pull <= 0 || ride.thrl > 0.6)) ride.pTd = false;   // nach der Landung: erst loslassen (oder durchstarten mit Gas), dann wieder abheben
+  const up = pull > 0 && v > rot && !ride.pTd;
+  ride.pE += ((up ? 1 : 0) - ride.pE) * ease(6, dt);
+  const p = ride.pitch || 0;
+  ride.pitch = p + Math.min(ride.pE * rate * dt, Math.max(0, max - p) * ease(4, dt)) - p * (1 - Math.max(0, ride.pE)) * ease(down, dt);
+  return v > rot && !ride.pTd && ride.pitch > 0 ? v * Math.sin(ride.pitch) * Math.min(1, Math.max(0, ride.pE) * 2) : 0;
 }
 function planeRide(dt) {
   const jet = ride.ctype === 'jet', BP = !jet && window.BIGPLANE && BIGPLANE[ride.ctype], K = jet ? JET_K : BP ? BP.K : VK.plane, P = jet ? JET : BP ? BP.P : PLANE, AG = BP ? BP.agil : 1;
@@ -1623,7 +1654,7 @@ function planeRide(dt) {
   // Gas nur, solange W gedrückt ist (loslassen = Schub geht zurück), am Boden mit S bremsen
   ride.thrl = planeThrottle(ride.thrl || 0, thr, dt);
   let v = ride.planeV || 0;
-  const pitch0 = ride.pitch || 0;
+  const pitch0 = ride.pitch || 0, yaw0 = ride.yaw; let vyG = 0;
   const flaps = (0.35 - Math.min(0.35, ride.thrl)) * (jet ? 0.04 : 0.06) * v;   // wenig Gas: Landeklappen → langsamer anfliegen (~95 km/h)
   const ab = jet && ride.thrl > 0.97, T = P.thrust * (ab ? 1.6 : 1), VM = P.vmax * (ab ? 1.35 : 1);   // Jet: Vollgas = Nachbrenner (~560 km/h)
   v += (ride.thrl * T - v * v * (T / (VM * VM)) - flaps - 9.81 * Math.sin(pitch0) - (onG ? 0.6 : 0)) * dt;
@@ -1632,26 +1663,27 @@ function planeRide(dt) {
   const lift = Math.min(1.3, (v / P.stall) ** 2);
   if (onG) {
     // Rollen: Bugrad lenkt, Nase hoch erst ab Abhebetempo
-    ride.yaw += steer * 0.7 * Math.min(1, v / 4) * Math.max(0.25, 1 - v / (jet ? 70 : 40)) * dt;
-    const want = pull > 0 && v > P.rot ? 0.14 : 0;
-    ride.pitch = pitch0 + (want - pitch0) * Math.min(1, 4 * dt);
-    ride.lean += (0 - ride.lean) * Math.min(1, 6 * dt);
+    ride.pYR += (steer * 0.7 * Math.min(1, v / 4) * Math.max(0.25, 1 - v / 40) - ride.pYR) * ease(8, dt); ride.yaw += ride.pYR * dt;
+    vyG = groundPitch(pull, v, P.rot, 0.6 * AG, 0.14, 2.6 * Math.sqrt(AG), dt);
+    leanTo(0, 6 * Math.sqrt(AG), dt);
   } else {
     // In der Luft: Querlage → Kurve, Höhenruder → Nase hoch/runter (wirkt erst mit Fahrt), ohne Eingabe langsam waagerecht
-    const auth = Math.min(1, v / (jet ? 35 : BP ? 30 : 20));
-    // wendig wie ein Kunstflug-Kleinflugzeug: bis ~60° Querlage, schnelles Rollen; Ziehen in der Querlage = noch engere Kurve
-    // Kampfjet: bis ~72° Querlage, sehr schnelle Rolle; voll gezogene Kurve bei 400 km/h ≈ 120 m Radius
-    ride.lean += ((-steer * (jet ? 1.25 : BP ? BP.bank : 1.05)) - ride.lean) * Math.min(1, (jet ? 5.5 : 3.6 * AG) * dt);
-    const bank = Math.sin(ride.lean), pullT = Math.max(0, pull) * Math.abs(bank);
-    ride.yaw += -bank * (jet ? 0.38 + 5 / Math.max(v, 30) + pullT * 0.6 : 0.62 + 6 / Math.max(v, 15) + pullT * 0.45) * auth * AG * dt;   // Wendekreis bei 145 km/h ≈ 60 m (vorher ≈ 190 m)
-    let p = pitch0 + pull * (jet ? 0.85 : 0.6 * AG) * auth * Math.cos(ride.lean) * dt;   // in Schräglage zieht das Höhenruder eher in die Kurve als nach oben
-    if (!pull) p += (-0.13 * (1 - ride.thrl) - p) * Math.min(1, 0.7 * dt);   // loslassen: waagerecht, mit wenig Gas sanfter Gleitflug
-    if (lift < 0.85) p += (-0.45 - p) * (0.85 - lift) * 2.2 * dt;   // Strömungsabriss: Nase fällt
-    ride.pitch = Math.max(jet ? -0.8 : -0.6, Math.min(jet ? 0.75 : 0.45, p));
+    // AG = Wendigkeit: Kleinflugzeug 1, Kranich und Albatros träger. Ruder kommen und gehen weich, die Endwerte sind wie früher
+    const auth = Math.min(1, v / (BP ? 30 : 20));
+    leanTo(-steer * (BP ? BP.bank : 1.05), (steer ? 5.8 : 4.6) * AG, dt);   // bis ~60° Querlage; loslassen = ruhig zurück in die Waagerechte
+    ride.pE += (pull - ride.pE) * ease(7 * Math.pow(AG, 0.7), dt);
+    const bank = Math.sin(ride.lean), pullT = Math.max(0, ride.pE) * Math.abs(bank);   // Ziehen in der Querlage = noch engere Kurve
+    ride.pYR += (-bank * (0.62 + 6 / Math.max(v, 15) + pullT * 0.45) * auth * AG - ride.pYR) * ease(12, dt);   // Wendekreis bei 145 km/h ≈ 60 m
+    ride.yaw += ride.pYR * dt;
+    let dp = ride.pE * 0.6 * AG * auth * Math.cos(ride.lean) * dt;   // in Schräglage zieht das Höhenruder eher in die Kurve als nach oben
+    dp += (-0.13 * (1 - ride.thrl) - pitch0) * (1 - Math.min(1, Math.abs(ride.pE))) * ease(0.7, dt);   // loslassen: waagerecht, mit wenig Gas sanfter Gleitflug
+    if (lift < 0.85) dp += (-0.45 - pitch0) * ease((0.85 - lift) * 2.2, dt);   // Strömungsabriss: Nase fällt
+    const lim = ease(4, dt);   // kurz vor der größten Neigung sanft auslaufen statt anschlagen
+    ride.pitch = pitch0 + Math.max((-0.6 - pitch0) * lim, Math.min((0.45 - pitch0) * lim, dp));
   }
   // Bewegung entlang der Nase; zu wenig Auftrieb = zusätzliches Sinken
   const fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw), cp = Math.cos(ride.pitch);
-  let vy = v * Math.sin(ride.pitch) * (onG ? (v > P.rot ? 1 : 0) : 1) - (onG ? 0 : (1 - Math.min(1, lift)) * 9);
+  let vy = onG ? vyG : v * Math.sin(ride.pitch) - (1 - Math.min(1, lift)) * 9;
   if (ride.pos.y > P.ceil && vy > 0) vy = 0;
   ride.vel.set(fx * v * cp, vy, fz * v * cp);
   const vyBefore = vy;
@@ -1676,12 +1708,12 @@ function planeRide(dt) {
   if (ride.blocked && onG && v > 3) { v = 3; if (!ride.bumpMsg || performance.now() - ride.bumpMsg > 2500) { ride.bumpMsg = performance.now(); sndThud(0.4); showMsg('Hindernis im Weg – zurück (S) oder drumherum lenken'); } }
   if (!onG && nowOnG) {
     if (vyBefore < (jet ? -8 : BP ? BP.crashVy : -6) || Math.abs(ride.lean) > (BP ? 0.4 : 0.5) || ride.pitch < -0.25) crash = true;
-    else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pitch = 0; }
+    else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pE = 0; ride.pTd = true; }   // Nase senkt sich danach sanft (groundPitch)
   }
   if (crash) {
     sndThud(1); me.shake = Math.max(me.shake, 1);
     for (let k = 0; k < 8; k++) puff(new THREE.Vector3(ride.pos.x + rnd(-2, 2), ride.pos.y + 1, ride.pos.z + rnd(-2, 2)), k % 2 ? 0x333333 : 0xff8a20, 0.8, 1.6, new THREE.Vector3(rnd(-2, 2), 2, rnd(-2, 2)), { opacity: 0.7, grow: 3 });
-    showMsg(jet ? '💥 BRUCHLANDUNG! Der Jet ist wieder heil – flacher und langsamer aufsetzen' : '💥 BRUCHLANDUNG! Das Flugzeug ist wieder heil – vorsichtiger landen'); v = 0; ride.thrl = 0; ride.pitch = 0; ride.lean = 0;
+    showMsg(jet ? '💥 BRUCHLANDUNG! Der Jet ist wieder heil – flacher und langsamer aufsetzen' : '💥 BRUCHLANDUNG! Das Flugzeug ist wieder heil – vorsichtiger landen'); v = 0; ride.thrl = 0; ride.pitch = 0; ride.lean = 0; flySmoothReset();
     ride.pos.y = groundH(ride.pos.x, ride.pos.z, ride.pos.y + 300);
   }
   if (ride.pos.y < -10) ride.pos.set(950, 1, 300);
@@ -1689,17 +1721,17 @@ function planeRide(dt) {
   me.pos.set(ride.pos.x, ride.pos.y + K.up, ride.pos.z); me.vel.set(0, 0, 0); me.onGround = true;
   const veh = vehicles[ride.v]; veh.x = ride.pos.x; veh.y = ride.pos.y; veh.z = ride.pos.z; veh.yaw = ride.yaw; veh.lean = ride.lean; veh.wh = ride.pitch; veh.st = ride.thrl;
   // Kamera: hinter dem Flugzeug (folgt der Nase), Maus schaut frei
-  if (performance.now() - ride.lastMouse > 900) {
-    let d = (ride.yaw - Math.PI / 2) - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); me.yaw += d * Math.min(1, dt * 2.5);
-    me.pitch += ((-0.12 - ride.pitch * 0.6) - me.pitch) * Math.min(1, dt * 2);
+  if (window.KZ_PLANE_EGO && KZ_PLANE_EGO.on) me.yaw += Math.atan2(Math.sin(ride.yaw - yaw0), Math.cos(ride.yaw - yaw0));   // Cockpit: Blick dreht genau mit dem Flugzeug mit (zurück nach vorn: planecockpit.js)
+  else if (camFollow() > 0) {
+    let d = (ride.yaw - Math.PI / 2) - me.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); me.yaw += d * ease(2.5 * camFollow(), dt);
+    me.pitch += ((-0.12 - ride.pitch * 0.6) - me.pitch) * ease(2 * camFollow(), dt);
   }
   const target = new THREE.Vector3(ride.pos.x, ride.pos.y + K.camH, ride.pos.z);
   const back = new THREE.Vector3(Math.sin(me.yaw) * Math.cos(me.pitch), -Math.sin(me.pitch), Math.cos(me.yaw) * Math.cos(me.pitch));
-  let dist = K.camD; const hit = rayMap(target, back, dist + 0.3); if (hit) dist = Math.max(1.5, hit.dist - 0.3);
-  camera.position.copy(target).addScaledVector(back, dist);
+  camera.position.copy(target).addScaledVector(back, flyCamDist(target, back, K.camD, dt));
   camera.rotation.set(me.pitch, me.yaw, ride.lean * 0.35);
   me.shake = Math.max(0, me.shake - dt * 1.6);
-  camera.fov += ((fovBase + Math.min(jet ? 15 : 12, v * (jet ? 0.11 : 0.18))) - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
+  camera.fov += ((fovBase + Math.min(jet ? 15 : 12, v * (jet ? 0.11 : 0.18))) - camera.fov) * ease(6, dt); camera.updateProjectionMatrix();
   if (ab) me.shake = Math.max(me.shake, 0.04);   // Nachbrenner rüttelt leicht
   engineSound(true, v, ride.thrl + (ab ? 0.35 : 0), jet ? 'jet' : 'plane');
   if (jet) jetWeapons(nowOnG); else if (!BP) planeBombs(nowOnG);
@@ -2072,7 +2104,7 @@ function updateVehicles(dt) {
       v.pitch = (v.pitch || 0) + (Math.max(-0.6, Math.min(0.6, pt)) - (v.pitch || 0)) * Math.min(1, dt * 6);
       pitch = v.pitch;
     }
-    if (isHeli) { pitch = v.i === ride.v ? (ride.pitch || 0) : (v.d ? v.wh || 0 : 0); wh = 0; }
+    if (isHeli) { pitch = v.i === ride.v ? (ride.pitch || 0) : (v.d ? v.wh || 0 : 0); wh = 0; if (rider && isPlane && !m.jet) { pitch = v.whS; lean = v.leanS; } }   // fremde Propellerflugzeuge: weich abgespielte Lage
     if (v.ctype === 'gustav') layRail(v, x, y, z);
     v.rx = x; v.rz = z; v.ry = y;
     const fwd = Math.cos(yaw) * 1, dirSign = ((x - (m.root.position.x)) * Math.cos(yaw) - (z - m.root.position.z) * Math.sin(yaw)) >= 0 ? 1 : -1;

@@ -557,7 +557,7 @@
     const v = vehicles[S.v];
     if (v && v.mesh.pcPit) v.mesh.pcPit.visible = false;
     if (v && v.mesh.pcGlass) for (const o of v.mesh.pcGlass) o.visible = true;
-    if (v && v.ctype !== 'p2' && v.ctype !== 'p4') for (const o of v.mesh.root.children) if (o !== v.mesh.pcPit) o.visible = true;
+    if (v) for (const o of v.mesh.root.children) if (o !== v.mesh.pcPit) o.visible = true;
   }
 
   addEventListener('keydown', e => {
@@ -575,6 +575,7 @@
     const v = vehicles[ride.v], m = v.mesh; if (!m || !m.root) return leave();
     const type = ride.ctype || 'plane';
     const bp = BPL()[type], P = bp ? bp.P : (typeof PLANE !== 'undefined' ? PLANE : { stall: 24, vmax: 62 });
+    if (S.on && S.v !== ride.v) leave();   // direkt umgestiegen: voriges Flugzeug wieder zeigen
     if (!S.on || S.v !== ride.v) {
       Object.assign(S, { on: true, v: ride.v, rel: 0, py: ride.pos.y, vs: 0 }); me.pitch = -0.08;
       document.body.classList.add('kzPlaneEgo');
@@ -588,7 +589,7 @@
     m.pcPit.visible = true;
     if (!m.pcGlass) { m.pcGlass = []; m.root.traverse(o => { if (o.isMesh && o.material && (o.material === (typeof HELI_MAT !== 'undefined' && HELI_MAT.glass) || (o.material.color && o.material.color.getHex() === 0x1d2a36))) m.pcGlass.push(o); }); }
     for (const o of m.pcGlass) o.visible = false;
-    if (type === 'plane') for (const o of m.root.children) if (o !== m.pcPit && o !== m.prop) o.visible = false;
+    for (const o of m.root.children) if (o !== m.pcPit && !(type === 'plane' && o === m.prop)) o.visible = false;   // Außenmodell aus, sonst ragt es ins Cockpit
     {
       const u = m.pcPit.userData, th = ride.thrl || 0, fl = Math.max(0, 0.35 - Math.min(0.35, th)) / 0.35;
       for (const L of u.thr || []) L.rotation.z = 0.5 - th * 1.0;
