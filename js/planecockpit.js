@@ -21,7 +21,7 @@
 
   /* ---------- Glas-Cockpit: links Fluglage-Bildschirm (PFD), Mitte Navi-Karte (ND), rechts Motor/Hebel/Warnungen ---------- */
   const deg = Math.PI / 180;
-  const MAG = '#ff4fe0', CY = '#3fe0ff', GRN = '#4cff6a', AMB = '#ffb020', WHT = '#eef2f6';
+  const MAG = '#55aaff', CY = '#28baff', GRN = '#55e6a5', AMB = '#f2b84b', WHT = '#eef2f6';
   function screen(x, y, w, h) {
     g.fillStyle = '#0b0d10'; g.fillRect(x - 14, y - 14, w + 28, h + 28);
     g.strokeStyle = '#2c3138'; g.lineWidth = 4; g.strokeRect(x - 12, y - 12, w + 24, h + 24);
@@ -34,8 +34,8 @@
     // Horizont
     g.save(); g.beginPath(); g.rect(cx - aw / 2, cy - ah / 2, aw, ah); g.clip();
     g.translate(cx, cy); g.rotate(st.roll); const off = st.pitch / deg * PPD;
-    g.fillStyle = '#1f6fd8'; g.fillRect(-aw * 2, -aw * 2 + off, aw * 4, aw * 2);
-    g.fillStyle = '#7a4a1c'; g.fillRect(-aw * 2, off, aw * 4, aw * 2);
+    g.fillStyle = '#1768a8'; g.fillRect(-aw * 2, -aw * 2 + off, aw * 4, aw * 2);
+    g.fillStyle = '#4b3828'; g.fillRect(-aw * 2, off, aw * 4, aw * 2);
     g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(-aw * 2, off); g.lineTo(aw * 2, off); g.stroke();
     g.lineWidth = 2;
     for (let p = -30; p <= 30; p += 5) { if (!p) continue; const y = off - p * PPD, w = p % 10 ? 40 : 90; g.beginPath(); g.moveTo(-w / 2, y); g.lineTo(w / 2, y); g.stroke(); if (!(p % 10)) { txt(String(Math.abs(p)), -w / 2 - 20, y, '#fff', 18); txt(String(Math.abs(p)), w / 2 + 20, y, '#fff', 18); } }
@@ -166,7 +166,7 @@
   }
   function drawPanel(st) {
     const W = panel.width, H = panel.height;
-    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#2a2e34'); gr.addColorStop(1, '#121417');
+    const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#182638'); gr.addColorStop(0.48, '#0b1420'); gr.addColorStop(1, '#05090f');
     g.fillStyle = gr; g.fillRect(0, 0, W, H);
     const nav = window.KZ_FNAVI && KZ_FNAVI.on ? KZ_FNAVI.I : null;
     pfd(28, 26, 600, H - 52, st, nav);
@@ -177,9 +177,9 @@
 
   /* ---------- 3D-Cockpit (nur sichtbar, solange du drin sitzt): Brett mit Instrumenten, Blendschutz, Wände, Streben, Steuerhorn ---------- */
   const PIT = { plane: { hw: 0.56, s: 1 }, p2: { hw: 0.95, s: 1.15 }, p4: { hw: 1.45, s: 1.35 } };
-  const MD = new THREE.MeshStandardMaterial({ color: 0x24282d, roughness: 0.8, metalness: 0.2 });
-  const MG = new THREE.MeshStandardMaterial({ color: 0x3a3f46, roughness: 0.6, metalness: 0.3 });
-  const MB = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
+  const MD = new THREE.MeshStandardMaterial({ color: 0x101923, roughness: 0.72, metalness: 0.48 });
+  const MG = new THREE.MeshStandardMaterial({ color: 0x26394b, roughness: 0.42, metalness: 0.72 });
+  const MB = new THREE.MeshStandardMaterial({ color: 0x050a11, roughness: 0.86, metalness: 0.18 });
   function buildPit(root, type, e) {
     const C = PIT[type] || PIT.plane, hw = C.hw, s = C.s, grp = new THREE.Group(); grp.visible = false;
     const [ex, ey] = e, px = ex + 0.8 * s;   // Brett: vor dir, Oberkante knapp unter Augenhöhe
@@ -189,6 +189,25 @@
     add(new THREE.BoxGeometry(0.45 * s, 0.03 * s, hw * 2 - 0.04), MB, px + 0.15 * s, py + PH / 2 + 0.015 * s, 0);   // Blendschutz (ragt 8 cm über das Brett)
     add(new THREE.BoxGeometry(0.04, PH + 0.1, hw * 2 - 0.04), MD, px + 0.03, py - 0.05, 0);                                         // Rückwand hinter dem Brett
     add(new THREE.BoxGeometry(0.5 * s, 0.5 * s, hw * 2 - 0.04), MD, px + 0.2 * s, py - PH / 2 - 0.25 * s, 0);          // Unterbau
+    // Gefräster Instrumententräger: blaue Lichtkante, verschraubte Blenden und Lüftungsschlitze
+    const BLUE = new THREE.MeshStandardMaterial({ color: 0x087bc4, emissive: 0x0067b8, emissiveIntensity: 0.72, metalness: 0.55, roughness: 0.28 });
+    const EDGE = new THREE.MeshStandardMaterial({ color: 0x34495d, metalness: 0.82, roughness: 0.32 });
+    add(new THREE.BoxGeometry(0.025 * s, PH + 0.055 * s, hw * 2 - 0.02), EDGE, px + 0.018 * s, py, 0);
+    add(new THREE.BoxGeometry(0.012 * s, 0.012 * s, hw * 1.65), BLUE, px + 0.045 * s, py + PH / 2 + 0.025 * s, 0);
+    add(new THREE.BoxGeometry(0.012 * s, 0.012 * s, hw * 1.65), BLUE, px + 0.045 * s, py - PH / 2 - 0.025 * s, 0);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        const vent = add(new THREE.BoxGeometry(0.012 * s, 0.012 * s, 0.11 * s), MB,
+          px + 0.12 * s, py + PH * 0.25 - i * 0.055 * s, side * hw * 0.82);
+        vent.rotation.x = 0.12;
+      }
+      for (const yy of [-0.42, 0.42]) {
+        const bolt = add(new THREE.CylinderGeometry(0.012 * s, 0.012 * s, 0.008 * s, 10), EDGE,
+          px + 0.052 * s, py + yy * PH, side * (hw - 0.055 * s), 0, 0, Math.PI / 2);
+      }
+    }
+    // Gepolsterter Blendschutz mit matter Oberfläche
+    add(new THREE.BoxGeometry(0.16 * s, 0.045 * s, hw * 1.9), MB, px + 0.18 * s, py + PH / 2 + 0.045 * s, 0);
     // Seitenwände bis Fensterunterkante, Boden
     for (const sd of [-1, 1]) {
       add(new THREE.BoxGeometry(2.4 * s, 0.9 * s, 0.05), MD, ex - 0.3 * s, py - 0.25 * s, sd * hw);
@@ -221,7 +240,7 @@
     //  Kranich (2 Turboprops): Mittelkonsole zwischen den Sitzen mit 2 Leistungs- + 2 Propellerhebeln, Klappenhebel, Deckenpanel
     //  Albatros (4 Turboprops): breite Konsole mit 4 Leistungshebeln + 4 Propellerhebeln, Klappen, Trimmrad, großes Deckenpanel
     const U = grp.userData; U.thr = []; U.flap = null;
-    const knob = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.5 });
+    const knob = (col) => new THREE.MeshStandardMaterial({ color: col, roughness: 0.38, metalness: 0.35 });
     if (type === 'plane') {
       for (const [z, col] of [[-0.06, 0x111111], [0.06, 0xc02020]]) {
         const k = new THREE.Group(); k.position.set(px - 0.02, py - PH / 2 + 0.04, z); grp.add(k);
@@ -237,15 +256,15 @@
       const lever = (x, z, col, h) => { const L = new THREE.Group(); L.position.set(x, cyy + 0.03, z); const st = new THREE.Mesh(new THREE.BoxGeometry(0.018 * s, h, 0.018 * s), MG); st.position.y = h / 2; L.add(st);
         const kn = new THREE.Mesh(new THREE.BoxGeometry(0.04 * s, 0.03 * s, 0.03 * s), knob(col)); kn.position.y = h; L.add(kn); grp.add(L); return L; };
       for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * (cw * 0.6 / n); U.thr.push(lever(cx + cl * 0.15, z, 0x111111, 0.16 * s)); }             // Leistungshebel
-      for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * (cw * 0.6 / n); lever(cx - cl * 0.12, z, 0x2050c0, 0.12 * s).rotation.z = 0.3; }           // Propellerhebel (blau)
+      for (let i = 0; i < n; i++) { const z = (i - (n - 1) / 2) * (cw * 0.6 / n); lever(cx - cl * 0.12, z, 0x1678d2, 0.12 * s).rotation.z = 0.3; }           // Propellerhebel (blau)
       U.flap = lever(cx - cl * 0.32, cw * 0.32, 0xdddddd, 0.1 * s);                                                                                    // Klappen
       const tw = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.09 * s, 0.03 * s, 16), MB); tw.rotation.x = Math.PI / 2; tw.position.set(cx - cl * 0.3, cyy, -cw / 2 - 0.016 * s); grp.add(tw);   // Trimmrad
       // Deckenpanel mit Schaltern
       const oc = document.createElement('canvas'); oc.width = 512; oc.height = 256; const o = oc.getContext('2d');
-      o.fillStyle = '#2a2f36'; o.fillRect(0, 0, 512, 256); o.strokeStyle = '#111'; o.lineWidth = 3;
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { const x = 30 + c * 48, y = 34 + r * 58; o.fillStyle = '#111'; o.fillRect(x - 12, y - 14, 24, 28); o.fillStyle = (r + c) % 3 ? '#cfd6de' : '#ffcc33'; o.fillRect(x - 4, y - 18, 8, 18);
+      o.fillStyle = '#101b29'; o.fillRect(0, 0, 512, 256); o.strokeStyle = '#07111c'; o.lineWidth = 3;
+      for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { const x = 30 + c * 48, y = 34 + r * 58; o.fillStyle = '#111'; o.fillRect(x - 12, y - 14, 24, 28); o.fillStyle = (r + c) % 3 ? '#8ca8c2' : '#168bd0'; o.fillRect(x - 4, y - 18, 8, 18);
         o.fillStyle = '#9aa4b0'; o.font = '10px Arial'; o.textAlign = 'center'; o.fillText(['LICHT', 'PUMPE', 'ZÜND', 'GEN', 'HEIZ'][(r * 10 + c) % 5], x, y + 24); }
-      o.fillStyle = '#ffd23a'; o.font = 'bold 14px Arial'; o.textAlign = 'left'; o.fillText(n === 4 ? 'MOTOR 1   2   3   4' : 'MOTOR 1   2', 8, 250);
+      o.fillStyle = '#36baff'; o.font = 'bold 14px Arial'; o.textAlign = 'left'; o.fillText(n === 4 ? 'MOTOR 1   2   3   4' : 'MOTOR 1   2', 8, 250);
       const ot = new THREE.CanvasTexture(oc); ot.encoding = THREE.sRGBEncoding; ot.wrapS = THREE.RepeatWrapping; ot.wrapT = THREE.RepeatWrapping; ot.repeat.set(-1, -1); ot.offset.set(1, 1);
       const ow = (type === 'p4' ? 0.9 : 0.6) * s, ov = new THREE.Mesh(new THREE.PlaneGeometry(ow * 1.6, ow * 0.8), new THREE.MeshBasicMaterial({ map: ot }));
       ov.rotation.set(Math.PI / 2, 0, 0); ov.rotateZ(-Math.PI / 2); ov.rotateX(-0.35); ov.position.set(ex + 0.15 * s, top - 0.06 * s, 0); grp.add(ov);
