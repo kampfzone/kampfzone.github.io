@@ -595,8 +595,10 @@
       for (const L of u.thr || []) L.rotation.z = 0.5 - th * 1.0;
       if (u.flap) u.flap.rotation.z = -0.4 + fl * 0.8;
       if (u.push) u.push.position.x = u.push.userData.x0 + th * 0.06;
-      const pin = Math.max(-1, Math.min(1, -(ride.pitch || 0) * 3)), rin = ride.lean || 0;
-      for (const y of u.yokes || []) { y.rotation.x = -rin * 1.6; y.position.x = y.userData.x0 + pin * 0.05; }
+      const pin = Math.max(-1, Math.min(1, -(ride.pitch || 0) * 3));
+      const right = touchIn.mx ? touchIn.mx : (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);   // rechts = +1; gleiche Eingabe wie planeRide
+      S.wh = (S.wh || 0) + (Math.max(-1, Math.min(1, right)) - (S.wh || 0)) * (1 - Math.exp(-7 * dt));
+      for (const y of u.yokes || []) { y.rotation.x = S.wh * 0.8; y.position.x = y.userData.x0 + pin * 0.05; }
     }
     m.root.updateMatrixWorld();
     camera.position.set(e[0], e[1], e[2]).applyQuaternion(m.root.quaternion).add(m.root.position);
