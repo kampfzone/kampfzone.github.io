@@ -489,267 +489,6 @@
   #board h2 { color: #fff; letter-spacing: 4px; }
   body.touch #hpBox { padding: 4px 8px 6px; } body.touch #hpText:after { font-size: 11px; }
   body.touch #ammoBox { padding: 4px 10px; border-right: 0; border-bottom: 3px solid var(--kzA); background: rgba(10,14,22,.55); }
-
-/* =========================================================
-   KAMPFZONE // REDESIGNED COMMAND CENTER MENU
-   Reines UI-Redesign: bestehende IDs und Spielfunktionen bleiben erhalten.
-   ========================================================= */
-:root {
-  --kzA: #57f4d0;
-  --kzA2: #388cff;
-  --kzBg: rgba(8, 14, 25, .82);
-  --kzLine: rgba(140, 190, 220, .18);
-}
-#menu {
-  background:
-    radial-gradient(ellipse at 68% 42%, rgba(32,105,145,.20), transparent 42%),
-    radial-gradient(ellipse at 18% 82%, rgba(30,210,177,.10), transparent 36%),
-    linear-gradient(135deg, rgba(5,9,18,.20), rgba(4,9,18,.60));
-  font-family: Rajdhani, "Segoe UI", sans-serif;
-}
-#menuBg {
-  background:
-    linear-gradient(180deg, rgba(3,8,17,.88), transparent 22%, transparent 58%, rgba(3,8,17,.94)),
-    linear-gradient(90deg, rgba(3,8,17,.88), transparent 48%, rgba(3,8,17,.55));
-}
-#menuTop {
-  height: 82px;
-  padding: 0 34px;
-  gap: 30px;
-  border-bottom: 1px solid rgba(87,244,208,.20);
-  background: linear-gradient(90deg, rgba(5,11,22,.96), rgba(8,18,31,.78));
-  backdrop-filter: blur(18px);
-  box-shadow: 0 10px 40px rgba(0,0,0,.24);
-}
-.logo {
-  font-size: 40px;
-  letter-spacing: 7px;
-  background: linear-gradient(110deg, #fff 10%, #a9fff0 55%, #57aaff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  filter: drop-shadow(0 0 18px rgba(87,244,208,.22));
-}
-.logoSub { color: #7696ad; letter-spacing: 3.2px; font-size: 10px; }
-#menuTabs { justify-content: flex-start; gap: 7px; padding: 0 10px; }
-.mTab {
-  border: 1px solid transparent;
-  border-radius: 9px;
-  padding: 11px 15px;
-  font-size: 16px;
-  letter-spacing: 1.2px;
-  color: #9eb4c9;
-  transition: .2s ease;
-}
-.mTab:hover { background: rgba(87,244,208,.08); border-color: rgba(87,244,208,.18); color: #fff; }
-.mTab.on {
-  color: #bffff2;
-  border: 1px solid rgba(87,244,208,.32);
-  background: linear-gradient(135deg, rgba(87,244,208,.16), rgba(56,140,255,.10));
-  box-shadow: inset 0 0 18px rgba(87,244,208,.06), 0 0 22px rgba(87,244,208,.07);
-}
-#playerCard {
-  border: 1px solid rgba(87,244,208,.22);
-  border-radius: 13px;
-  clip-path: none;
-  background: rgba(10,24,38,.78);
-  box-shadow: 0 8px 26px rgba(0,0,0,.22);
-  padding: 6px 12px 6px 7px;
-}
-.pcAva {
-  clip-path: none;
-  border-radius: 9px;
-  color: #06121a;
-  background: linear-gradient(135deg, #72ffe0, #4a9dff);
-  box-shadow: 0 0 18px rgba(87,244,208,.2);
-}
-.pcName { font-size: 16px; }
-.pcLv { color: #91aabd; }
-.pcLv b, .pcCoins { color: #69f5d6; }
-.pcXp { background: rgba(255,255,255,.12); border-radius: 10px; }
-.pcXp i { background: linear-gradient(90deg, #57f4d0, #388cff); }
-.pcCoins { border-left-color: rgba(87,244,208,.20); }
-#menuSide, #menuFriends {
-  top: 108px;
-  max-height: calc(100% - 300px);
-  padding: 22px;
-  border: 1px solid rgba(130,190,220,.19);
-  border-radius: 17px;
-  clip-path: none;
-  background: linear-gradient(145deg, rgba(11,22,37,.90), rgba(7,14,26,.82));
-  backdrop-filter: blur(18px);
-  box-shadow: 0 22px 65px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.035);
-}
-#menuSide { left: 34px; width: 370px; border-left: 1px solid rgba(87,244,208,.35); }
-#menuFriends { right: 34px; width: 340px; }
-.mHead, .card h3 {
-  color: #67f4d5;
-  font-size: 16px;
-  letter-spacing: 3.5px;
-  padding-bottom: 11px;
-  border-bottom: 1px solid rgba(87,244,208,.18);
-}
-#menuSide label, #menuFriends label { color: #8ca9bd; letter-spacing: .5px; font-size: 13px; }
-#menuSide input, #menuSide select, #menuFriends input, #menuFriends select {
-  border: 1px solid rgba(135,184,212,.23);
-  border-radius: 9px;
-  background: rgba(3,10,20,.72);
-  color: #eafaff;
-  padding: 12px 13px;
-  outline: none;
-  transition: border-color .2s, box-shadow .2s;
-}
-#menuSide input:focus, #menuSide select:focus, #menuFriends input:focus, #menuFriends select:focus {
-  border-color: #57f4d0;
-  box-shadow: 0 0 0 3px rgba(87,244,208,.10);
-}
-.bigPlay {
-  margin-top: 20px;
-  padding: 17px 18px;
-  border-radius: 11px;
-  clip-path: none;
-  color: #04131a;
-  font-size: 24px;
-  letter-spacing: 2px;
-  background: linear-gradient(110deg, #71ffe0, #4ca9ff);
-  box-shadow: 0 10px 32px rgba(56,180,220,.22);
-  position: relative;
-  overflow: hidden;
-}
-.bigPlay:hover { filter: brightness(1.12); box-shadow: 0 12px 38px rgba(56,180,220,.34); }
-#menuFriends .card { padding: 0; background: none; border: 0; }
-#menuFriends button, #menuFoot button {
-  border-radius: 9px;
-  border: 1px solid rgba(87,244,208,.25);
-  background: rgba(87,244,208,.11);
-  color: #c9fff3;
-}
-#menuFriends button:hover, #menuFoot button:hover { background: rgba(87,244,208,.20); }
-#menuFriends button.sec, #menuFoot button.sec {
-  background: rgba(255,255,255,.055);
-  color: #d7e8f4;
-  border-color: rgba(150,190,220,.18);
-}
-#menuFriends .row { gap: 10px; }
-#mapCards {
-  left: 34px;
-  right: 34px;
-  bottom: 58px;
-  gap: 14px;
-  justify-content: center;
-  padding: 9px 5px;
-}
-.mapCard {
-  flex-basis: 190px;
-  height: 126px;
-  border: 1px solid rgba(150,195,220,.28);
-  border-radius: 13px;
-  clip-path: none;
-  background: linear-gradient(145deg, #172b3b, #0b1524);
-  box-shadow: 0 12px 28px rgba(0,0,0,.24);
-  transition: transform .22s, border-color .22s, box-shadow .22s;
-}
-.mapCard:hover { transform: translateY(-6px) scale(1.025); border-color: rgba(87,244,208,.65); }
-.mapCard.on {
-  border: 2px solid #57f4d0;
-  box-shadow: 0 0 0 2px rgba(87,244,208,.12), 0 0 28px rgba(87,244,208,.18);
-}
-.mapCard .mcArt { filter: saturate(.9); }
-.mapCard .mcName {
-  padding: 26px 12px 9px;
-  font-size: 18px;
-  letter-spacing: 1.5px;
-  background: linear-gradient(0deg, rgba(3,9,18,.96), rgba(3,9,18,.05));
-}
-.mapCard .mcName small { color: #a4c0d0; }
-.mapCard.on .mcName:after {
-  top: -91px;
-  right: 9px;
-  border-radius: 5px;
-  background: #57f4d0;
-  color: #06151a;
-}
-#menuFoot {
-  height: 46px;
-  padding: 0 34px;
-  background: rgba(4,10,19,.92);
-  border-top: 1px solid rgba(130,190,220,.15);
-}
-#menuFoot button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
-#verInfo { color: #7894a8; }
-#menuNews {
-  top: 82px;
-  bottom: 46px;
-  background: rgba(5,13,24,.97);
-  border-left: 1px solid rgba(87,244,208,.35);
-  box-shadow: -20px 0 60px rgba(0,0,0,.5);
-}
-#menuNews h4 { color: #67f4d5; }
-#menuNews h4 button { border-radius: 8px; }
-#menuMsg { color: #ff9a9a; }
-#loadInfo { color: #88a8bb !important; }
-/* Reiter enger, damit "Versionen" nicht hinter der Spielerkarte verschwindet */
-@media (max-width: 1650px) and (min-width: 1001px) {
-  #menuTop { gap: 14px; }
-  #menuTabs { gap: 3px; padding: 0 2px; }
-  .mTab { font-size: 14.5px; padding: 9px 9px; letter-spacing: .4px; }
-  .logo { font-size: 32px; letter-spacing: 4px; }
-}
-@media (max-width: 1320px) and (min-width: 1001px) {
-  .mTab { font-size: 12.5px; padding: 8px 5px; letter-spacing: 0; }
-  .logo { font-size: 25px; letter-spacing: 2px; }
-  .logoSub { display: none; }
-}
-@media (max-width: 1200px) and (min-width: 1001px) {
-  #menuTop { padding: 0 18px; gap: 14px; }
-  #menuSide { left: 18px; width: 330px; }
-  #menuFriends { right: 18px; width: 300px; }
-  #mapCards { left: 18px; right: 18px; }
-  .mapCard { flex-basis: 155px; }
-}
-@media (max-width: 1000px), (max-height: 600px) {
-  #menu { overflow-y: auto; }
-  #menuTop {
-    position: sticky;
-    top: 0;
-    height: auto;
-    min-height: 72px;
-    padding: 10px 12px;
-    gap: 8px;
-    background: rgba(5,11,22,.97);
-  }
-  .logo { font-size: 27px; letter-spacing: 4px; }
-  .logoSub { display: none; }
-  #menuTabs { order: 3; flex: 1 1 100%; gap: 5px; padding: 3px 0; }
-  .mTab { padding: 8px 11px; font-size: 13px; }
-  #playerCard { margin-left: auto; }
-  #menuSide, #menuFriends, #mapCards {
-    position: relative;
-    inset: auto;
-    width: auto;
-    max-height: none;
-    margin: 12px;
-    padding: 17px;
-  }
-  #menuSide, #menuFriends { border-radius: 14px; }
-  #mapCards { display: flex; overflow-x: auto; justify-content: flex-start; margin-bottom: 12px; }
-  .mapCard { flex: 0 0 158px; height: 105px; }
-  .mapCard.on .mcName:after { top: -75px; }
-  #menuFoot { position: relative; margin-top: 8px; padding: 0 12px; }
-  #menuNews { position: fixed; top: 0; bottom: 0; z-index: 5; width: min(400px, 100vw); }
-  .bigPlay { font-size: 21px; padding: 15px; }
-}
-@media (max-width: 520px) {
-  #menuTop { gap: 6px; }
-  #playerCard { gap: 6px; padding: 4px 7px 4px 4px; }
-  .pcAva { width: 30px; height: 30px; }
-  .pcName { max-width: 76px; font-size: 13px; }
-  .pcLv { font-size: 10px; }
-  .pcXp { width: 35px; }
-  .pcCoins { font-size: 13px; padding-left: 6px; }
-  #menuFriends .row { flex-wrap: wrap; }
-  #menuFriends .row > * { min-width: 100%; }
-}
-
 </style>
 </head>
 <body>
@@ -1084,46 +823,46 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261222-141303"></script>
-<script src="js/lang.js?v=20261222-141303"></script>
+<script src="js/lang-en.js?v=20261222-143413"></script>
+<script src="js/lang.js?v=20261222-143413"></script>
 <script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || 'tokio'; } catch (e) {}   // ohne ?map= leichte Menü-Karte; echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261222-141303"><\/script><script src="js/map-veitsbronn.js?v=20261222-141303"><\/script>`);
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261222-141303"><\/script><script src="js/${m}-extra.js?v=20261222-141303"><\/script>`); }</script><script src="js/airfields.js?v=20261222-141303"></script><script src="js/core.js?v=20261222-141303"></script>
-<script src="js/map-kreppendorf.js?v=20261222-141303"></script><script src="js/bunker.js?v=20261222-141303"></script><script src="js/trees-blender.js?v=20261222-141303"></script><script src="js/map.js?v=20261222-141303"></script>
-<script src="js/models.js?v=20261222-141303"></script>
-<script src="js/game.js?v=20261222-141303"></script>
+  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261222-143413"><\/script><script src="js/map-veitsbronn.js?v=20261222-143413"><\/script>`);
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261222-143413"><\/script><script src="js/${m}-extra.js?v=20261222-143413"><\/script>`); }</script><script src="js/airfields.js?v=20261222-143413"></script><script src="js/core.js?v=20261222-143413"></script>
+<script src="js/map-kreppendorf.js?v=20261222-143413"></script><script src="js/bunker.js?v=20261222-143413"></script><script src="js/trees-blender.js?v=20261222-143413"></script><script src="js/map.js?v=20261222-143413"></script>
+<script src="js/models.js?v=20261222-143413"></script>
+<script src="js/game.js?v=20261222-143413"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/charmodel.js?v=20261222-141303"></script>
-<script src="js/ladder.js?v=20261222-141303"></script>
-<script src="js/cockpit.js?v=20261222-141303"></script>
+<script src="js/charmodel.js?v=20261222-143413"></script>
+<script src="js/ladder.js?v=20261222-143413"></script>
+<script src="js/cockpit.js?v=20261222-143413"></script>
 <script>if (window.buildAirfields) buildAirfields();</script>
-<script src="js/truck.js?v=20261222-141303"></script>
-<script src="js/vehicles.js?v=20261222-141303"></script>
-<script src="js/net.js?v=20261222-141303"></script><script src="js/boss.js?v=20261222-141303"></script>
-<script src="js/admin.js?v=20261222-141303"></script>
-<script src="js/scope.js?v=20261222-141303"></script>
-<script src="js/ui.js?v=20261222-141303"></script>
-<script src="js/jobs.js?v=20261222-141303"></script>
-<script src="js/gamepad.js?v=20261222-141303"></script>
-<script src="js/ffb.js?v=20261222-141303"></script>
-<script src="js/keybinds.js?v=20261222-141303"></script>
-<script src="js/tuning.js?v=20261222-141303"></script>
-<script src="js/gunshop.js?v=20261222-141303"></script>
-<script src="js/robbery.js?v=20261222-141303"></script>
-<script src="js/attach.js?v=20261222-141303"></script>
-<script src="js/boerse.js?v=20261222-141303"></script>
-<script src="js/garage.js?v=20261222-141303"></script>
-<script src="js/company.js?v=20261222-141303"></script>
-<script src="js/airfreight.js?v=20261222-141303"></script>
-<script src="js/planecockpit.js?v=20261222-141303"></script>
-<script src="js/flightnavi.js?v=20261222-141303"></script>
-<script src="js/grass.js?v=20261222-141303"></script>
-<script src="js/record.js?v=20261222-141303"></script>
-<script src="js/postfx.js?v=20261222-141303"></script>
-<script src="js/gfxmenu.js?v=20261222-141303"></script>
-<script src="js/sfx.js?v=20261222-141303"></script>
-<script src="js/voice.js?v=20261222-141303"></script>
-<script src="js/crazy.js?v=20261222-141303"></script>
+<script src="js/truck.js?v=20261222-143413"></script>
+<script src="js/vehicles.js?v=20261222-143413"></script>
+<script src="js/net.js?v=20261222-143413"></script><script src="js/boss.js?v=20261222-143413"></script>
+<script src="js/admin.js?v=20261222-143413"></script>
+<script src="js/scope.js?v=20261222-143413"></script>
+<script src="js/ui.js?v=20261222-143413"></script>
+<script src="js/jobs.js?v=20261222-143413"></script>
+<script src="js/gamepad.js?v=20261222-143413"></script>
+<script src="js/ffb.js?v=20261222-143413"></script>
+<script src="js/keybinds.js?v=20261222-143413"></script>
+<script src="js/tuning.js?v=20261222-143413"></script>
+<script src="js/gunshop.js?v=20261222-143413"></script>
+<script src="js/robbery.js?v=20261222-143413"></script>
+<script src="js/attach.js?v=20261222-143413"></script>
+<script src="js/boerse.js?v=20261222-143413"></script>
+<script src="js/garage.js?v=20261222-143413"></script>
+<script src="js/company.js?v=20261222-143413"></script>
+<script src="js/airfreight.js?v=20261222-143413"></script>
+<script src="js/planecockpit.js?v=20261222-143413"></script>
+<script src="js/flightnavi.js?v=20261222-143413"></script>
+<script src="js/grass.js?v=20261222-143413"></script>
+<script src="js/record.js?v=20261222-143413"></script>
+<script src="js/postfx.js?v=20261222-143413"></script>
+<script src="js/gfxmenu.js?v=20261222-143413"></script>
+<script src="js/sfx.js?v=20261222-143413"></script>
+<script src="js/voice.js?v=20261222-143413"></script>
+<script src="js/crazy.js?v=20261222-143413"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {
@@ -1158,5 +897,352 @@
   document.getElementById('installClose').addEventListener('click', function () { help.classList.add('hidden'); });
 })();
 </script>
+<style id="kz-total-redesign">
+/* KAMPFZONE // OPERATION ZERO — vollständiger Menü-Neuaufbau */
+#menu {
+  --neo: #d7ff3f;
+  --neo2: #a7cf20;
+  --ink: #080b0d;
+  --panel: rgba(13,18,20,.91);
+  --line: rgba(215,255,63,.20);
+  background: #070a0c;
+  color: #f2f5ed;
+  font-family: Rajdhani, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+#menuBg {
+  position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, rgba(5,8,9,.94) 0%, rgba(5,8,9,.77) 34%, rgba(5,8,9,.24) 70%, rgba(5,8,9,.60) 100%),
+    linear-gradient(0deg, rgba(5,8,9,.97) 0%, transparent 36%, rgba(5,8,9,.45) 100%);
+}
+#menu .kz-rail {
+  position:absolute; z-index:5; inset:0 auto 0 0; width:104px;
+  display:flex; flex-direction:column; align-items:center;
+  padding:22px 10px 18px; gap:28px;
+  background:rgba(5,9,10,.94); border-right:1px solid rgba(255,255,255,.09);
+}
+#menu .kz-brand {
+  width:70px; height:70px; display:grid; place-items:center;
+  border:1px solid var(--neo); color:var(--neo); font-size:26px;
+  font-weight:700; letter-spacing:-2px; transform:rotate(-4deg);
+  box-shadow:0 0 28px rgba(215,255,63,.10);
+}
+#menu .kz-brand span { transform:rotate(4deg); }
+#menuTabs {
+  width:100%; flex:1; display:flex; flex-direction:column; align-items:stretch;
+  justify-content:flex-start; gap:9px; overflow-y:auto; overflow-x:hidden;
+}
+#menuVerSlot { display:contents; }
+#menuTabs .mTab {
+  min-height:62px; width:100%; margin:0; padding:8px 3px;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; white-space:normal; text-align:center;
+  color:#89918d; background:transparent; border:1px solid transparent;
+  border-radius:7px; font-size:12px; line-height:1.05; letter-spacing:.8px;
+  text-transform:uppercase; transition:.18s ease;
+}
+#menuTabs .mTab:first-letter { font-size:20px; }
+#menuTabs .mTab:hover { color:#fff; background:rgba(255,255,255,.055); }
+#menuTabs .mTab.on {
+  color:var(--neo); background:rgba(215,255,63,.09);
+  border-color:rgba(215,255,63,.22); box-shadow:inset 3px 0 var(--neo);
+}
+#menu .kz-main {
+  position:absolute; inset:0 0 0 104px; min-width:0;
+  display:grid; grid-template-rows:82px minmax(0,1fr) 205px 46px;
+}
+#menu .kz-topbar {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 34px 0 42px; border-bottom:1px solid rgba(255,255,255,.10);
+  background:linear-gradient(90deg,rgba(8,12,13,.85),rgba(8,12,13,.32));
+}
+#menu .kz-kicker { color:var(--neo); font-size:12px; letter-spacing:4px; font-weight:700; }
+#menu .kz-top-title { color:#f1f3eb; font-size:15px; letter-spacing:2px; margin-top:3px; }
+#playerCard {
+  display:flex; align-items:center; gap:12px; padding:7px 14px;
+  background:rgba(9,14,14,.86); border:1px solid rgba(255,255,255,.12);
+  border-radius:7px; clip-path:none;
+}
+.pcAva {
+  width:42px;height:42px;clip-path:none;border-radius:4px;
+  color:#111;background:var(--neo);font-weight:800;
+}
+.pcName { color:#fff;font-size:16px; }
+.pcLv { color:#8d9891; }
+.pcLv b { color:var(--neo); }
+.pcXp { background:#303833;border-radius:10px; }
+.pcXp i { background:var(--neo); }
+.pcCoins { color:var(--neo); border-left:1px solid rgba(255,255,255,.12); }
+#menu .kz-workspace {
+  min-height:0; display:grid; grid-template-columns:minmax(330px,1.08fr) minmax(300px,.92fr);
+  gap:clamp(20px,4vw,70px); align-items:center; padding:30px clamp(22px,5vw,76px) 20px;
+}
+#menu .kz-intro { max-width:650px; align-self:center; }
+#menu .kz-eyebrow { color:var(--neo); font-size:13px; letter-spacing:5px; font-weight:700; }
+#menu .kz-heading {
+  margin:12px 0 8px; font-family:Rajdhani,sans-serif;
+  font-size:clamp(58px,8vw,112px); line-height:.78; font-weight:700;
+  letter-spacing:-3px; text-transform:uppercase; color:#f5f6ef;
+  text-shadow:0 8px 40px rgba(0,0,0,.4);
+}
+#menu .kz-heading em { display:block; color:var(--neo); font-style:normal; }
+#menu .kz-description {
+  max-width:440px; margin:22px 0 0; color:#aab2a9;
+  font-family:"Segoe UI",sans-serif; font-size:14px; line-height:1.7;
+}
+#menu .kz-coordinates {
+  display:flex; gap:26px; margin-top:28px; padding-top:16px;
+  border-top:1px solid rgba(255,255,255,.14); max-width:430px;
+}
+#menu .kz-coordinates b { display:block;color:#f0f3e8;font-size:17px;letter-spacing:1px; }
+#menu .kz-coordinates span { color:#77827a;font:10px "Segoe UI",sans-serif;letter-spacing:1.5px;text-transform:uppercase; }
+#menuSide, #menuFriends {
+  position:relative; inset:auto; width:auto; max-height:min(100%,520px);
+  overflow:auto; padding:25px; border:1px solid rgba(255,255,255,.13);
+  border-radius:9px; clip-path:none; background:var(--panel);
+  backdrop-filter:blur(16px); box-shadow:0 28px 80px rgba(0,0,0,.44);
+}
+#menuSide { border-top:3px solid var(--neo); }
+#menuFriends { border-top:3px solid rgba(255,255,255,.30); }
+#menuSide .mHead, #menuFriends .card h3 {
+  color:var(--neo); font-size:14px; letter-spacing:3px;
+  padding-bottom:14px; margin-bottom:18px; border-bottom:1px solid rgba(255,255,255,.12);
+}
+#menuSide label, #menuFriends label {
+  display:block; color:#87928a; font-size:12px; letter-spacing:1.4px;
+  text-transform:uppercase; margin:14px 0 6px;
+}
+#menuSide input, #menuSide select, #menuFriends input, #menuFriends select {
+  width:100%; min-height:44px; padding:10px 12px; color:#f4f6ed;
+  background:#101715; border:1px solid #354039; border-radius:5px; outline:none;
+}
+#menuSide input:focus, #menuSide select:focus, #menuFriends input:focus, #menuFriends select:focus {
+  border-color:var(--neo); box-shadow:0 0 0 2px rgba(215,255,63,.10);
+}
+#menuSide .bigPlay {
+  width:100%; min-height:62px; margin-top:22px; border-radius:5px; clip-path:none;
+  color:#101407; background:var(--neo); box-shadow:0 8px 30px rgba(215,255,63,.13);
+  font-size:23px; font-weight:800; letter-spacing:2px;
+}
+#menuSide .bigPlay:hover { background:#e7ff83; transform:translateY(-2px); }
+#menuMsg { color:#ffc0a6; }
+#loadInfo { color:#8f9b90 !important; }
+#menuFriends .card { padding:0; margin:0; border:0; background:none; }
+#menuFriends .row { gap:12px; }
+#menuFriends button, #menuFoot button {
+  min-height:42px; border-radius:5px; border:1px solid rgba(215,255,63,.35);
+  background:rgba(215,255,63,.10); color:#eaffad;
+}
+#menuFriends button:hover, #menuFoot button:hover { background:rgba(215,255,63,.19); }
+#menuFriends button.sec, #menuFoot button.sec {
+  background:rgba(255,255,255,.055); border-color:rgba(255,255,255,.15); color:#d5ddd3;
+}
+#menu .kz-mapdock {
+  min-width:0; padding:14px clamp(18px,4vw,56px) 18px;
+  background:linear-gradient(0deg,rgba(4,8,8,.98),rgba(7,12,12,.82));
+  border-top:1px solid rgba(255,255,255,.12);
+}
+#menu .kz-maphead { display:flex;align-items:center;justify-content:space-between;margin-bottom:10px; }
+#menu .kz-maphead b { color:#f1f4e9;font-size:13px;letter-spacing:3px; }
+#menu .kz-maphead span { color:#78847b;font-size:11px;letter-spacing:1.5px; }
+#mapCards {
+  position:relative; inset:auto; display:flex; gap:12px; justify-content:flex-start;
+  overflow-x:auto; padding:0 2px 7px; scrollbar-width:thin;
+}
+.mapCard {
+  flex:0 0 clamp(150px,15vw,210px); height:125px; border:1px solid rgba(255,255,255,.18);
+  border-radius:5px; clip-path:none; background:#141c18; transition:.2s ease;
+}
+.mapCard:hover { transform:translateY(-4px);border-color:rgba(215,255,63,.55); }
+.mapCard.on { border:2px solid var(--neo);box-shadow:0 0 0 2px rgba(215,255,63,.12); }
+.mapCard .mcName { font-size:17px; padding:22px 12px 8px; }
+.mapCard.on .mcName:after { background:var(--neo);color:#111;top:-91px; }
+#menuFoot {
+  position:relative; inset:auto; height:46px; padding:0 30px;
+  display:flex; align-items:center; background:#060909;
+  border-top:1px solid rgba(255,255,255,.09);
+}
+#menuFoot button { width:auto;margin:0;padding:6px 13px;min-height:32px; }
+#verInfo { margin-left:auto;color:#66736a; }
+#menuNews {
+  position:absolute; z-index:8; top:0; right:0; bottom:0;
+  width:min(440px,100vw); padding:25px; background:rgba(7,12,12,.98);
+  border-left:1px solid var(--line); box-shadow:-30px 0 80px rgba(0,0,0,.6);
+}
+#menuNews h4 { color:var(--neo);letter-spacing:3px; }
+#menuNews h4 button { float:right; }
+#menu .mtLogo { display:none; }
+@media (max-width:1050px) {
+  #menu { overflow-y:auto; }
+  #menu .kz-rail { position:sticky;top:0;inset:auto;width:100%;height:auto;min-height:66px;
+    flex-direction:row;justify-content:space-between;padding:7px 12px;gap:12px; }
+  #menu .kz-brand { width:48px;height:48px;font-size:19px;flex:none; }
+  #menuTabs { flex:1;flex-direction:row;overflow-x:auto;gap:5px; }
+  #menuTabs .mTab { min-width:58px;width:auto;min-height:48px;font-size:10px;padding:5px; }
+  #menu .kz-main { position:relative;inset:auto;display:flex;flex-direction:column; }
+  #menu .kz-topbar { min-height:68px;padding:8px 14px; }
+  #menu .kz-workspace { display:flex;flex-direction:column;align-items:stretch;padding:24px 14px;gap:16px; }
+  #menu .kz-intro { padding:5px 5px 12px; }
+  #menu .kz-heading { font-size:clamp(54px,13vw,82px); }
+  #menuSide, #menuFriends { width:auto;max-height:none;padding:18px; }
+  #menu .kz-mapdock { padding:14px; }
+  #menuFoot { padding:0 14px; }
+}
+@media (max-width:560px) {
+  #menu .kz-rail { gap:6px; }
+  #menu .kz-brand { width:40px;height:40px;font-size:16px; }
+  #menuTabs .mTab { min-width:49px;font-size:9px;letter-spacing:0; }
+  #menu .kz-topbar { align-items:center; }
+  #menu .kz-top-title { font-size:11px; }
+  #playerCard { gap:6px;padding:4px 7px; }
+  .pcAva { width:30px;height:30px; }
+  .pcName { font-size:13px;max-width:75px; }
+  .pcLv { font-size:10px; }
+  .pcXp { width:32px; }
+  .pcCoins { font-size:13px;padding-left:6px; }
+  #menu .kz-coordinates { gap:14px; }
+  #menu .kz-coordinates b { font-size:14px; }
+  #menuFriends .row { flex-wrap:wrap; }
+  #menuFriends .row > * { min-width:100%; }
+  #menuNews { position:fixed; }
+}
+</style>
+<script id="kz-total-redesign-boot">
+(function(){
+  const menu = document.getElementById('menu');
+  if (!menu || menu.dataset.kzRedesign) return;
+  menu.dataset.kzRedesign = '1';
+  const top = document.getElementById('menuTop');
+  const tabs = document.getElementById('menuTabs');
+  const profile = document.getElementById('playerCard');
+  const side = document.getElementById('menuSide');
+  const friends = document.getElementById('menuFriends');
+  const maps = document.getElementById('mapCards');
+  const foot = document.getElementById('menuFoot');
+  const news = document.getElementById('menuNews');
+  const brand = document.createElement('div');
+  brand.className = 'kz-brand';
+  brand.innerHTML = '<span>KZ</span>';
+  const rail = document.createElement('aside');
+  rail.className = 'kz-rail';
+  rail.append(brand, tabs);
+  const main = document.createElement('div');
+  main.className = 'kz-main';
+  const bar = document.createElement('header');
+  bar.className = 'kz-topbar';
+  bar.innerHTML = '<div><div class="kz-kicker">OPERATION ZERO</div><div class="kz-top-title">MULTIPLAYER COMBAT ZONE</div></div>';
+  bar.append(profile);
+  const workspace = document.createElement('section');
+  workspace.className = 'kz-workspace';
+  const intro = document.createElement('div');
+  intro.className = 'kz-intro';
+  intro.innerHTML = '<div class="kz-eyebrow">DEIN EINSATZ BEGINNT JETZT</div><h1 class="kz-heading">READY.<em>DEPLOY.</em></h1><p class="kz-description">Wähle deinen Einsatzort, stelle deine Ausrüstung zusammen und stürze dich allein oder mit Freunden ins Gefecht.</p><div class="kz-coordinates"><div><b>06</b><span>Spielwelten</span></div><div><b>ONLINE</b><span>Multiplayer</span></div><div><b>PLAY</b><span>Dein Einsatz</span></div></div>';
+  const playCol = document.createElement('div');
+  playCol.className = 'kz-playcol';
+  playCol.append(side, friends);
+  workspace.append(intro, playCol);
+  const dock = document.createElement('section');
+  dock.className = 'kz-mapdock';
+  const mapHead = document.createElement('div');
+  mapHead.className = 'kz-maphead';
+  mapHead.innerHTML = '<b>EINSATZGEBIET WÄHLEN</b><span>SCROLLE FÜR WEITERE KARTEN →</span>';
+  dock.append(mapHead, maps);
+  main.append(bar, workspace, dock, foot);
+  if (top) top.remove();
+  menu.insertBefore(rail, menu.firstChild.nextSibling);
+  menu.append(main);
+  if (news) menu.append(news);
+  const h = side && side.querySelector('.mHead');
+  if (h) h.textContent = 'SOLO-EINSATZ';
+  const friendHead = friends && friends.querySelector('.card h3');
+  if (friendHead) friendHead.textContent = 'EINSATZ MIT FREUNDEN';
+  const quick = document.getElementById('btnQuick');
+  if (quick) quick.textContent = '▶  JETZT SPIELEN';
+})();
+</script>
+
+<style id="kz-black-ice-redesign">
+/* KAMPFZONE // BLACK ICE — vollständig neues Menü-Layout */
+:root{--kzA:#19baff!important;--kzAccent:#19baff!important;--kzBlue:#087bff;--kzInk:#050b14;--kzPanel:rgba(5,16,30,.94)}
+#menu{background:#030812!important;color:#eaf7ff!important;font-family:Inter,Segoe UI,Arial,sans-serif!important;overflow:hidden!important}
+#menuBg{inset:0!important;background:radial-gradient(ellipse at 51% 42%,rgba(0,116,210,.22),transparent 42%),linear-gradient(120deg,rgba(2,8,18,.84),rgba(2,14,29,.72))!important}
+#menu:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;background:linear-gradient(rgba(60,170,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(60,170,255,.07) 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,black,transparent 92%)}
+#menuTop{height:82px!important;left:34px!important;right:34px!important;top:22px!important;padding:0 24px!important;border:1px solid rgba(53,177,255,.28)!important;border-radius:18px!important;background:rgba(3,12,25,.84)!important;backdrop-filter:blur(18px)!important;box-shadow:0 12px 50px #0009,inset 0 1px #b6e8ff18!important;gap:22px!important}
+.mtLogo .logo{font-size:30px!important;letter-spacing:3px!important;font-weight:950!important;color:#f4fbff!important;text-shadow:0 0 22px #009dff66!important}
+.mtLogo .logoSub{color:#56caff!important;letter-spacing:4px!important;font-size:9px!important}
+#menuTabs{justify-content:flex-end!important;gap:8px!important}
+.mTab{border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;color:#9eb8cd!important;padding:12px 14px!important;font-size:12px!important;letter-spacing:1.2px!important;text-transform:uppercase!important}
+.mTab.on,.mTab:hover{background:linear-gradient(135deg,#087bff35,#00c8ff12)!important;border-color:#1bbaff88!important;color:#fff!important;box-shadow:0 0 22px #008cff30,inset 0 0 18px #008cff18!important}
+#playerCard{border:1px solid #21baff55!important;background:#071729!important;border-radius:12px!important;padding:8px 12px!important}
+#menuSide{left:34px!important;top:126px!important;bottom:250px!important;width:260px!important;max-height:none!important;border:1px solid #2b9bdc55!important;border-radius:18px!important;border-left:1px solid #2b9bdc55!important;background:linear-gradient(160deg,#081a2ceF,#050d19f2)!important;box-shadow:0 20px 55px #0008!important;padding:24px!important}
+#menuSide:before{content:"MISSION CONTROL";display:block;color:#36c5ff;font-size:10px;font-weight:900;letter-spacing:3px;margin:0 0 18px}
+#menuSide .mHead{color:#eaf7ff!important;letter-spacing:2px!important}
+#menuSide label{color:#8eacc3!important;text-transform:uppercase!important;font-size:10px!important;letter-spacing:1.5px!important}
+#menuSide input,#menuSide select,#menuFriends input,#menuFriends select{background:#071321!important;border:1px solid #277cae88!important;border-radius:9px!important;color:#eaf7ff!important}
+#menuSide .bigPlay,#btnQuick{background:linear-gradient(110deg,#087bff,#13c8ff)!important;color:#00101e!important;border:0!important;border-radius:10px!important;font-weight:950!important;letter-spacing:1.5px!important;box-shadow:0 0 28px #009dff77!important}
+#menuFriends{right:34px!important;top:126px!important;bottom:250px!important;width:300px!important;max-height:none!important;border:1px solid #2b9bdc55!important;border-radius:18px!important;background:linear-gradient(160deg,#081a2cef,#050d19f2)!important;box-shadow:0 20px 55px #0008!important;padding:22px!important}
+#menuFriends h3{color:#53caff!important;letter-spacing:2px!important}
+#menuFriends button,#menuFoot button{background:#0b2035!important;border:1px solid #218ac2!important;color:#eaf7ff!important;border-radius:9px!important}
+#mapCards{left:320px!important;right:360px!important;bottom:38px!important;top:auto!important;justify-content:center!important;gap:14px!important;padding:14px!important;border:1px solid #238dc955!important;border-radius:18px!important;background:rgba(4,14,27,.88)!important;backdrop-filter:blur(16px)!important}
+.mapCard{border:1px solid #237daf88!important;border-radius:12px!important;background:#071728!important;box-shadow:0 8px 25px #0008!important;overflow:hidden!important}
+.mapCard.selected,.mapCard.active{border:2px solid #16baff!important;box-shadow:0 0 24px #008cff66!important}
+#menuFoot{left:34px!important;right:34px!important;bottom:14px!important;height:28px!important;border:0!important;background:transparent!important;color:#7e9bb2!important}
+#menuNews{top:120px!important;right:34px!important;bottom:90px!important;border:1px solid #1cbaff66!important;border-radius:18px!important;background:#061426f5!important;color:#d9efff!important}
+#menuNews h4{color:#3fc4ff!important}
+/* dekorative Statusmarke */
+#menu:after{content:"BLACK ICE  /  SEASON 01";position:absolute;right:44px;bottom:52px;color:#4dbfff88;font-size:10px;letter-spacing:3px;font-weight:800;pointer-events:none}
+@media(max-width:1000px){#menu{overflow-y:auto!important}#menuTop{position:relative!important;left:auto!important;right:auto!important;top:auto!important;height:auto!important;margin:10px!important;flex-wrap:wrap!important;padding:14px!important}#menuTabs{flex:1 1 100%!important;overflow-x:auto!important;justify-content:flex-start!important}#menuSide,#menuFriends{position:relative!important;inset:auto!important;width:auto!important;max-height:none!important;margin:12px!important}#mapCards{position:relative!important;inset:auto!important;margin:12px!important;overflow-x:auto!important;justify-content:flex-start!important}#menuFoot{position:relative!important;inset:auto!important;margin:10px!important}#menu:after{display:none}}
+
+</style>
+<style id="kz-black-ice-fix">
+/* Black Ice: Anordnung reparieren (beide Design-Schichten zusammenführen), alles in Eisblau */
+#menu, #menu * { --neo:#19baff; --neo2:#087bff; --line:rgba(25,186,255,.22); }
+#menu { overflow-x:hidden!important; overflow-y:auto!important; }
+#menuBg { background:radial-gradient(ellipse at 40% 35%,rgba(0,116,210,.25),transparent 50%),linear-gradient(120deg,rgba(2,8,18,.84),rgba(2,14,29,.72))!important; }
+#menu .kz-heading { text-align:left; font-size:clamp(52px,6.2vw,104px); line-height:.84; }
+#menu .kz-brand { box-shadow:0 0 28px rgba(25,186,255,.25); }
+#menuTabs { justify-content:flex-start!important; }
+#menuTabs .mTab { font-size:12px!important; padding:8px 3px!important; letter-spacing:.6px!important; }
+#menuSide, #menuFriends { position:relative!important; inset:auto!important; width:auto!important; max-height:none!important; margin:0!important; padding:18px 20px!important; overflow:visible!important; border-top:3px solid #19baff!important; }
+#menuFriends { border-top-color:#2b9bdc88!important; }
+#menuSide:before { margin:0 0 8px!important; }
+#menuSide .mHead, #menuFriends .card h3 { padding-bottom:9px; margin:0 0 10px; }
+#menuSide label, #menuFriends label { margin:9px 0 4px!important; }
+#menuSide .bigPlay { margin-top:14px; min-height:54px; padding:8px; font-size:20px!important; white-space:nowrap; }
+#menuSide .bigPlay:hover { background:linear-gradient(110deg,#2b90ff,#5fdcff)!important; }
+#menuSide .sec { margin-top:6px!important; }
+#menu .kz-playcol { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px; align-items:start; min-width:0; }
+#mapCards { position:relative!important; inset:auto!important; margin:0!important; padding:5px 2px 7px!important; gap:12px!important; justify-content:flex-start!important; border:0!important; background:none!important; backdrop-filter:none!important; }
+.mapCard:hover { border-color:#19baffaa!important; }
+.mapCard.on { border:2px solid #19baff!important; box-shadow:0 0 22px #008cff77!important; }
+#menuFoot { position:relative!important; inset:auto!important; height:46px!important; padding:0 30px!important; background:#040b15!important; border-top:1px solid #1b4a6a!important; }
+#menuNews.closed { visibility:hidden; }
+#menu:after { display:none; }
+#menu:not(.hidden) ~ #inv { z-index:25; }   /* Inventar lag hinter dem Startmenü */
+@media (min-width:1051px) {
+  #menu .kz-rail { position:fixed; }
+  #menu .kz-main { inset:0 0 auto 104px; min-height:100%; grid-template-rows:76px minmax(min-content,1fr) auto 46px; }
+  #menu .kz-workspace { grid-template-columns:minmax(260px,.8fr) minmax(540px,1.2fr); gap:clamp(18px,3vw,60px); padding:16px clamp(20px,3.5vw,70px); }
+  #menu .kz-mapdock { padding:10px clamp(18px,3.5vw,56px) 8px; }
+  #menu .kz-maphead { margin-bottom:4px; }
+  .mapCard { flex:1 0 150px!important; max-width:230px; height:112px!important; }
+  .mapCard.on .mcName:after { top:-74px; }
+}
+@media (min-width:1051px) and (max-height:800px) {
+  #menuTabs .mTab { min-height:50px; }
+  #menu .kz-rail { padding:14px 10px; gap:14px; }
+  #menu .kz-description, #menu .kz-coordinates { margin-top:14px; padding-top:10px; }
+}
+@media (max-width:1050px) {
+  #menu .kz-rail { z-index:9; }
+  #menuTabs .mTab { font-size:10px!important; min-width:62px; flex:0 0 auto; }
+  #menu .kz-main { min-height:0; }
+}
+@media (max-width:680px) {
+  #menu .kz-playcol { grid-template-columns:minmax(0,1fr); }
+  #menu .kz-top-title { display:none; }
+}
+</style>
 </body>
 </html>
