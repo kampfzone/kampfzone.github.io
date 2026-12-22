@@ -489,6 +489,267 @@
   #board h2 { color: #fff; letter-spacing: 4px; }
   body.touch #hpBox { padding: 4px 8px 6px; } body.touch #hpText:after { font-size: 11px; }
   body.touch #ammoBox { padding: 4px 10px; border-right: 0; border-bottom: 3px solid var(--kzA); background: rgba(10,14,22,.55); }
+
+/* =========================================================
+   KAMPFZONE // REDESIGNED COMMAND CENTER MENU
+   Reines UI-Redesign: bestehende IDs und Spielfunktionen bleiben erhalten.
+   ========================================================= */
+:root {
+  --kzA: #57f4d0;
+  --kzA2: #388cff;
+  --kzBg: rgba(8, 14, 25, .82);
+  --kzLine: rgba(140, 190, 220, .18);
+}
+#menu {
+  background:
+    radial-gradient(ellipse at 68% 42%, rgba(32,105,145,.20), transparent 42%),
+    radial-gradient(ellipse at 18% 82%, rgba(30,210,177,.10), transparent 36%),
+    linear-gradient(135deg, rgba(5,9,18,.20), rgba(4,9,18,.60));
+  font-family: Rajdhani, "Segoe UI", sans-serif;
+}
+#menuBg {
+  background:
+    linear-gradient(180deg, rgba(3,8,17,.88), transparent 22%, transparent 58%, rgba(3,8,17,.94)),
+    linear-gradient(90deg, rgba(3,8,17,.88), transparent 48%, rgba(3,8,17,.55));
+}
+#menuTop {
+  height: 82px;
+  padding: 0 34px;
+  gap: 30px;
+  border-bottom: 1px solid rgba(87,244,208,.20);
+  background: linear-gradient(90deg, rgba(5,11,22,.96), rgba(8,18,31,.78));
+  backdrop-filter: blur(18px);
+  box-shadow: 0 10px 40px rgba(0,0,0,.24);
+}
+.logo {
+  font-size: 40px;
+  letter-spacing: 7px;
+  background: linear-gradient(110deg, #fff 10%, #a9fff0 55%, #57aaff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 18px rgba(87,244,208,.22));
+}
+.logoSub { color: #7696ad; letter-spacing: 3.2px; font-size: 10px; }
+#menuTabs { justify-content: flex-start; gap: 7px; padding: 0 10px; }
+.mTab {
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 11px 15px;
+  font-size: 16px;
+  letter-spacing: 1.2px;
+  color: #9eb4c9;
+  transition: .2s ease;
+}
+.mTab:hover { background: rgba(87,244,208,.08); border-color: rgba(87,244,208,.18); color: #fff; }
+.mTab.on {
+  color: #bffff2;
+  border: 1px solid rgba(87,244,208,.32);
+  background: linear-gradient(135deg, rgba(87,244,208,.16), rgba(56,140,255,.10));
+  box-shadow: inset 0 0 18px rgba(87,244,208,.06), 0 0 22px rgba(87,244,208,.07);
+}
+#playerCard {
+  border: 1px solid rgba(87,244,208,.22);
+  border-radius: 13px;
+  clip-path: none;
+  background: rgba(10,24,38,.78);
+  box-shadow: 0 8px 26px rgba(0,0,0,.22);
+  padding: 6px 12px 6px 7px;
+}
+.pcAva {
+  clip-path: none;
+  border-radius: 9px;
+  color: #06121a;
+  background: linear-gradient(135deg, #72ffe0, #4a9dff);
+  box-shadow: 0 0 18px rgba(87,244,208,.2);
+}
+.pcName { font-size: 16px; }
+.pcLv { color: #91aabd; }
+.pcLv b, .pcCoins { color: #69f5d6; }
+.pcXp { background: rgba(255,255,255,.12); border-radius: 10px; }
+.pcXp i { background: linear-gradient(90deg, #57f4d0, #388cff); }
+.pcCoins { border-left-color: rgba(87,244,208,.20); }
+#menuSide, #menuFriends {
+  top: 108px;
+  max-height: calc(100% - 300px);
+  padding: 22px;
+  border: 1px solid rgba(130,190,220,.19);
+  border-radius: 17px;
+  clip-path: none;
+  background: linear-gradient(145deg, rgba(11,22,37,.90), rgba(7,14,26,.82));
+  backdrop-filter: blur(18px);
+  box-shadow: 0 22px 65px rgba(0,0,0,.38), inset 0 1px rgba(255,255,255,.035);
+}
+#menuSide { left: 34px; width: 370px; border-left: 1px solid rgba(87,244,208,.35); }
+#menuFriends { right: 34px; width: 340px; }
+.mHead, .card h3 {
+  color: #67f4d5;
+  font-size: 16px;
+  letter-spacing: 3.5px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid rgba(87,244,208,.18);
+}
+#menuSide label, #menuFriends label { color: #8ca9bd; letter-spacing: .5px; font-size: 13px; }
+#menuSide input, #menuSide select, #menuFriends input, #menuFriends select {
+  border: 1px solid rgba(135,184,212,.23);
+  border-radius: 9px;
+  background: rgba(3,10,20,.72);
+  color: #eafaff;
+  padding: 12px 13px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+#menuSide input:focus, #menuSide select:focus, #menuFriends input:focus, #menuFriends select:focus {
+  border-color: #57f4d0;
+  box-shadow: 0 0 0 3px rgba(87,244,208,.10);
+}
+.bigPlay {
+  margin-top: 20px;
+  padding: 17px 18px;
+  border-radius: 11px;
+  clip-path: none;
+  color: #04131a;
+  font-size: 24px;
+  letter-spacing: 2px;
+  background: linear-gradient(110deg, #71ffe0, #4ca9ff);
+  box-shadow: 0 10px 32px rgba(56,180,220,.22);
+  position: relative;
+  overflow: hidden;
+}
+.bigPlay:hover { filter: brightness(1.12); box-shadow: 0 12px 38px rgba(56,180,220,.34); }
+#menuFriends .card { padding: 0; background: none; border: 0; }
+#menuFriends button, #menuFoot button {
+  border-radius: 9px;
+  border: 1px solid rgba(87,244,208,.25);
+  background: rgba(87,244,208,.11);
+  color: #c9fff3;
+}
+#menuFriends button:hover, #menuFoot button:hover { background: rgba(87,244,208,.20); }
+#menuFriends button.sec, #menuFoot button.sec {
+  background: rgba(255,255,255,.055);
+  color: #d7e8f4;
+  border-color: rgba(150,190,220,.18);
+}
+#menuFriends .row { gap: 10px; }
+#mapCards {
+  left: 34px;
+  right: 34px;
+  bottom: 58px;
+  gap: 14px;
+  justify-content: center;
+  padding: 9px 5px;
+}
+.mapCard {
+  flex-basis: 190px;
+  height: 126px;
+  border: 1px solid rgba(150,195,220,.28);
+  border-radius: 13px;
+  clip-path: none;
+  background: linear-gradient(145deg, #172b3b, #0b1524);
+  box-shadow: 0 12px 28px rgba(0,0,0,.24);
+  transition: transform .22s, border-color .22s, box-shadow .22s;
+}
+.mapCard:hover { transform: translateY(-6px) scale(1.025); border-color: rgba(87,244,208,.65); }
+.mapCard.on {
+  border: 2px solid #57f4d0;
+  box-shadow: 0 0 0 2px rgba(87,244,208,.12), 0 0 28px rgba(87,244,208,.18);
+}
+.mapCard .mcArt { filter: saturate(.9); }
+.mapCard .mcName {
+  padding: 26px 12px 9px;
+  font-size: 18px;
+  letter-spacing: 1.5px;
+  background: linear-gradient(0deg, rgba(3,9,18,.96), rgba(3,9,18,.05));
+}
+.mapCard .mcName small { color: #a4c0d0; }
+.mapCard.on .mcName:after {
+  top: -91px;
+  right: 9px;
+  border-radius: 5px;
+  background: #57f4d0;
+  color: #06151a;
+}
+#menuFoot {
+  height: 46px;
+  padding: 0 34px;
+  background: rgba(4,10,19,.92);
+  border-top: 1px solid rgba(130,190,220,.15);
+}
+#menuFoot button { width: auto; margin: 0; padding: 7px 14px; font-size: 13px; }
+#verInfo { color: #7894a8; }
+#menuNews {
+  top: 82px;
+  bottom: 46px;
+  background: rgba(5,13,24,.97);
+  border-left: 1px solid rgba(87,244,208,.35);
+  box-shadow: -20px 0 60px rgba(0,0,0,.5);
+}
+#menuNews h4 { color: #67f4d5; }
+#menuNews h4 button { border-radius: 8px; }
+#menuMsg { color: #ff9a9a; }
+#loadInfo { color: #88a8bb !important; }
+/* Reiter enger, damit "Versionen" nicht hinter der Spielerkarte verschwindet */
+@media (max-width: 1650px) and (min-width: 1001px) {
+  #menuTop { gap: 14px; }
+  #menuTabs { gap: 3px; padding: 0 2px; }
+  .mTab { font-size: 14.5px; padding: 9px 9px; letter-spacing: .4px; }
+  .logo { font-size: 32px; letter-spacing: 4px; }
+}
+@media (max-width: 1320px) and (min-width: 1001px) {
+  .mTab { font-size: 12.5px; padding: 8px 5px; letter-spacing: 0; }
+  .logo { font-size: 25px; letter-spacing: 2px; }
+  .logoSub { display: none; }
+}
+@media (max-width: 1200px) and (min-width: 1001px) {
+  #menuTop { padding: 0 18px; gap: 14px; }
+  #menuSide { left: 18px; width: 330px; }
+  #menuFriends { right: 18px; width: 300px; }
+  #mapCards { left: 18px; right: 18px; }
+  .mapCard { flex-basis: 155px; }
+}
+@media (max-width: 1000px), (max-height: 600px) {
+  #menu { overflow-y: auto; }
+  #menuTop {
+    position: sticky;
+    top: 0;
+    height: auto;
+    min-height: 72px;
+    padding: 10px 12px;
+    gap: 8px;
+    background: rgba(5,11,22,.97);
+  }
+  .logo { font-size: 27px; letter-spacing: 4px; }
+  .logoSub { display: none; }
+  #menuTabs { order: 3; flex: 1 1 100%; gap: 5px; padding: 3px 0; }
+  .mTab { padding: 8px 11px; font-size: 13px; }
+  #playerCard { margin-left: auto; }
+  #menuSide, #menuFriends, #mapCards {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-height: none;
+    margin: 12px;
+    padding: 17px;
+  }
+  #menuSide, #menuFriends { border-radius: 14px; }
+  #mapCards { display: flex; overflow-x: auto; justify-content: flex-start; margin-bottom: 12px; }
+  .mapCard { flex: 0 0 158px; height: 105px; }
+  .mapCard.on .mcName:after { top: -75px; }
+  #menuFoot { position: relative; margin-top: 8px; padding: 0 12px; }
+  #menuNews { position: fixed; top: 0; bottom: 0; z-index: 5; width: min(400px, 100vw); }
+  .bigPlay { font-size: 21px; padding: 15px; }
+}
+@media (max-width: 520px) {
+  #menuTop { gap: 6px; }
+  #playerCard { gap: 6px; padding: 4px 7px 4px 4px; }
+  .pcAva { width: 30px; height: 30px; }
+  .pcName { max-width: 76px; font-size: 13px; }
+  .pcLv { font-size: 10px; }
+  .pcXp { width: 35px; }
+  .pcCoins { font-size: 13px; padding-left: 6px; }
+  #menuFriends .row { flex-wrap: wrap; }
+  #menuFriends .row > * { min-width: 100%; }
+}
+
 </style>
 </head>
 <body>
@@ -823,46 +1084,46 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="js/lang-en.js?v=20261222-140731"></script>
-<script src="js/lang.js?v=20261222-140731"></script>
+<script src="js/lang-en.js?v=20261222-141303"></script>
+<script src="js/lang.js?v=20261222-141303"></script>
 <script>{ let m = 'tokio'; try { m = new URLSearchParams(location.search).get('map') || 'tokio'; } catch (e) {}   // ohne ?map= leichte Menü-Karte; echte Orte: nur die Daten der gewählten Karte laden
-  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261222-140731"><\/script><script src="js/map-veitsbronn.js?v=20261222-140731"><\/script>`);
-  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261222-140731"><\/script><script src="js/${m}-extra.js?v=20261222-140731"><\/script>`); }</script><script src="js/airfields.js?v=20261222-140731"></script><script src="js/core.js?v=20261222-140731"></script>
-<script src="js/map-kreppendorf.js?v=20261222-140731"></script><script src="js/bunker.js?v=20261222-140731"></script><script src="js/trees-blender.js?v=20261222-140731"></script><script src="js/map.js?v=20261222-140731"></script>
-<script src="js/models.js?v=20261222-140731"></script>
-<script src="js/game.js?v=20261222-140731"></script>
+  if (m === 'veitsbronn') document.write(`<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"><\/script><script src="js/veitsbronn-data.js?v=20261222-141303"><\/script><script src="js/map-veitsbronn.js?v=20261222-141303"><\/script>`);
+  if (m === 'kreppendorf' || m === 'sonnenhof') document.write(`<script src="js/${m}-data.js?v=20261222-141303"><\/script><script src="js/${m}-extra.js?v=20261222-141303"><\/script>`); }</script><script src="js/airfields.js?v=20261222-141303"></script><script src="js/core.js?v=20261222-141303"></script>
+<script src="js/map-kreppendorf.js?v=20261222-141303"></script><script src="js/bunker.js?v=20261222-141303"></script><script src="js/trees-blender.js?v=20261222-141303"></script><script src="js/map.js?v=20261222-141303"></script>
+<script src="js/models.js?v=20261222-141303"></script>
+<script src="js/game.js?v=20261222-141303"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
-<script src="js/charmodel.js?v=20261222-140731"></script>
-<script src="js/ladder.js?v=20261222-140731"></script>
-<script src="js/cockpit.js?v=20261222-140731"></script>
+<script src="js/charmodel.js?v=20261222-141303"></script>
+<script src="js/ladder.js?v=20261222-141303"></script>
+<script src="js/cockpit.js?v=20261222-141303"></script>
 <script>if (window.buildAirfields) buildAirfields();</script>
-<script src="js/truck.js?v=20261222-140731"></script>
-<script src="js/vehicles.js?v=20261222-140731"></script>
-<script src="js/net.js?v=20261222-140731"></script><script src="js/boss.js?v=20261222-140731"></script>
-<script src="js/admin.js?v=20261222-140731"></script>
-<script src="js/scope.js?v=20261222-140731"></script>
-<script src="js/ui.js?v=20261222-140731"></script>
-<script src="js/jobs.js?v=20261222-140731"></script>
-<script src="js/gamepad.js?v=20261222-140731"></script>
-<script src="js/ffb.js?v=20261222-140731"></script>
-<script src="js/keybinds.js?v=20261222-140731"></script>
-<script src="js/tuning.js?v=20261222-140731"></script>
-<script src="js/gunshop.js?v=20261222-140731"></script>
-<script src="js/robbery.js?v=20261222-140731"></script>
-<script src="js/attach.js?v=20261222-140731"></script>
-<script src="js/boerse.js?v=20261222-140731"></script>
-<script src="js/garage.js?v=20261222-140731"></script>
-<script src="js/company.js?v=20261222-140731"></script>
-<script src="js/airfreight.js?v=20261222-140731"></script>
-<script src="js/planecockpit.js?v=20261222-140731"></script>
-<script src="js/flightnavi.js?v=20261222-140731"></script>
-<script src="js/grass.js?v=20261222-140731"></script>
-<script src="js/record.js?v=20261222-140731"></script>
-<script src="js/postfx.js?v=20261222-140731"></script>
-<script src="js/gfxmenu.js?v=20261222-140731"></script>
-<script src="js/sfx.js?v=20261222-140731"></script>
-<script src="js/voice.js?v=20261222-140731"></script>
-<script src="js/crazy.js?v=20261222-140731"></script>
+<script src="js/truck.js?v=20261222-141303"></script>
+<script src="js/vehicles.js?v=20261222-141303"></script>
+<script src="js/net.js?v=20261222-141303"></script><script src="js/boss.js?v=20261222-141303"></script>
+<script src="js/admin.js?v=20261222-141303"></script>
+<script src="js/scope.js?v=20261222-141303"></script>
+<script src="js/ui.js?v=20261222-141303"></script>
+<script src="js/jobs.js?v=20261222-141303"></script>
+<script src="js/gamepad.js?v=20261222-141303"></script>
+<script src="js/ffb.js?v=20261222-141303"></script>
+<script src="js/keybinds.js?v=20261222-141303"></script>
+<script src="js/tuning.js?v=20261222-141303"></script>
+<script src="js/gunshop.js?v=20261222-141303"></script>
+<script src="js/robbery.js?v=20261222-141303"></script>
+<script src="js/attach.js?v=20261222-141303"></script>
+<script src="js/boerse.js?v=20261222-141303"></script>
+<script src="js/garage.js?v=20261222-141303"></script>
+<script src="js/company.js?v=20261222-141303"></script>
+<script src="js/airfreight.js?v=20261222-141303"></script>
+<script src="js/planecockpit.js?v=20261222-141303"></script>
+<script src="js/flightnavi.js?v=20261222-141303"></script>
+<script src="js/grass.js?v=20261222-141303"></script>
+<script src="js/record.js?v=20261222-141303"></script>
+<script src="js/postfx.js?v=20261222-141303"></script>
+<script src="js/gfxmenu.js?v=20261222-141303"></script>
+<script src="js/sfx.js?v=20261222-141303"></script>
+<script src="js/voice.js?v=20261222-141303"></script>
+<script src="js/crazy.js?v=20261222-141303"></script>
 <script>
 // Als App installieren: Chrome/Edge (PC, Android) zeigen ihr Installieren-Fenster, iPhone/iPad bekommen eine Anleitung
 (function () {

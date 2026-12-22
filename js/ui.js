@@ -682,7 +682,8 @@ requestAnimationFrame(frame);
     hafen: ['Hafenviertel', 'Klassisch, mit Simson-Crosspark', '⚓', 'linear-gradient(160deg,#0d2a44,#1f6f8b 55%,#c9a46a)'],
     welt: ['Welt', 'Riesig: Stadt, Dorf, Wald, Jobs', '🌍', 'linear-gradient(160deg,#0f3d2a,#2f8f4e 55%,#8fd0ff)'],
     kreppendorf: ['Kreppendorf', 'Echtes Dorf an der Zenn', '🏡', 'linear-gradient(160deg,#27401c,#6b9a3a 55%,#e8d58a)'],
-    sonnenhof: ['Sonnenhof', 'Echtes Wohngebiet in Veitsbronn', '🏘️', 'linear-gradient(160deg,#4a2a14,#c0702a 55%,#ffd27a)'] };
+    sonnenhof: ['Sonnenhof', 'Echtes Wohngebiet in Veitsbronn', '🏘️', 'linear-gradient(160deg,#4a2a14,#c0702a 55%,#ffd27a)'],
+    veitsbronn: ['Veitsbronn', 'Groß: mit Langenzenn, Cadolzburg', '🗺️', 'linear-gradient(160deg,#16324a,#2f7f8b 55%,#cfe39a)'] };
   const sel = $('mapIn'), box = $('mapCards');
   if (sel && box) {
     for (const o of sel.options) {
