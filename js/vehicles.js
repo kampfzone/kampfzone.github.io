@@ -547,6 +547,7 @@ function jetWingTex(ti) {
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAX_ANISO; return JET_WING_TEX[ti] = t;
 }
 function makeJet(i, jt) {
+  if (jt === 4 && window.makeKzJet) return makeKzJet(i);   // Kampfzone-Jet aus Blender (kzjet.js)
   const ti = ((jt !== undefined ? jt : i) % 4 + 4) % 4, T = JET_TYPES[ti];
   const body = new THREE.MeshStandardMaterial({ map: jetBodyTex(ti, 'KZ-' + (100 + (i * 37) % 900)), roughness: 0.55, metalness: 0.3, envMapIntensity: 0.9, side: THREE.DoubleSide });
   const wingM = new THREE.MeshStandardMaterial({ map: jetWingTex(ti), roughness: 0.58, metalness: 0.28, envMapIntensity: 0.9, side: THREE.DoubleSide });
