@@ -149,6 +149,7 @@ function hostHandle(from, m) {
   if (m.t === 'join' && from !== myId && (m.ban || (H.banned && H.banned.has(from)))) {   // gebannt → abweisen
     sendTo(from, { t: 'banned' }); setTimeout(() => { const c = H.conns[from]; if (c) try { c.close(); } catch (e) {} delete H.conns[from]; }, 400); return;
   }
+  if (m.t === 'ramp') { if (window.cargoHost) cargoHost(from, m); return; }   // Heckklappe des Transporters (cargobay.js)
   if (m.t === 'lad') {   // gesetzte Leiter (ladder.js) an alle anderen
     if (!P[from] || !m.l) return;
     for (const id in H.conns) if (id !== from && H.conns[id].open) H.conns[id].send({ t: 'lad', id: from, l: m.l });
@@ -185,12 +186,13 @@ function hostHandle(from, m) {
     const v = vehicles[m.v], p = P[from];
     if (!v || !p || !p.alive) return;
     if (v.dead) return sendTo(from, { t: 'enterFail', r: 'wreck' });
+    if (v.cargo) return sendTo(from, { t: 'enterFail', r: 'cargo' });
     const asPass = v.d && v.d !== from;   // Fahrer schon drin → als Beifahrer
     if (asPass && v.p && v.p !== from) return sendTo(from, { t: 'enterFail', r: 'busy' });
     // Abstand: Host kennt die Position ~50 ms verzögert, darum auch die mitgeschickte Position gelten lassen (wenn plausibel)
     let dist = Math.hypot(p.x - v.x, p.z - v.z);
     if (m.p && Math.hypot(m.p[0] - p.x, m.p[2] - p.z) < 4) dist = Math.min(dist, Math.hypot(m.p[0] - v.x, m.p[2] - v.z));
-    if (dist > (v.ctype === 'gustav' ? 14 : v.kind === 'tank' || v.kind === 'heli' || v.kind === 'plane' ? 5.2 : v.kind === 'car' ? 4.6 : 3.6)) return sendTo(from, { t: 'enterFail', r: 'far' });
+    if (dist > (v.ctype === 'gustav' ? 14 : window.BIGPLANE && BIGPLANE[v.ctype] ? BIGPLANE[v.ctype].enter + 1 : v.kind === 'tank' || v.kind === 'heli' || v.kind === 'plane' ? 5.2 : v.kind === 'car' ? 4.6 : 3.6)) return sendTo(from, { t: 'enterFail', r: 'far' });
     for (const o of vehicles) { if (o.d === from) o.d = 0; if (o.p === from) o.p = 0; }
     if (asPass) { v.p = from; sendTo(from, { t: 'entered', v: m.v, ps: 1 }); return; }
     v.d = from;
@@ -435,6 +437,7 @@ function clientHandle(m) {
   if (m.t === 'banned') { if (window.adminBanned) adminBanned(m.bid); return; }   // vom Admin gebannt (admin.js)
   if (m.t === 'vc') { if (window.vcRecv) vcRecv(m.id, m.d, m.o, m.r); return; }   // Sprachchat (voice.js)
   if (m.t === 'bx') { if (window.bossFx) bossFx(m); return; }   // Boss-Modus (boss.js)
+  if (m.t === 'cg') { if (window.cargoRecv) cargoRecv(m); return; }   // Laderaum (cargobay.js)
   if (m.t === 'lad') { if (window.ladderRecv) ladderRecv(m.id, m.l); return; }   // gesetzte Leiter (ladder.js)
   if (m.t === 'welcome') {
     // Host spielt eine andere Karte → diese laden und automatisch wieder beitreten

@@ -10,6 +10,7 @@
   const M = {
     white: std(0xf4f3ee, 0.36, 0.2), navy: std(0x122b55, 0.42, 0.24), red: std(0xc8102e, 0.36, 0.18), grey: std(0x737b80, 0.72, 0.22), grey2: std(0x444b50, 0.6, 0.24),
     dark: std(0x2b3138, 0.6, 0.45), glass: std(0x152b3b, 0.12, 0.6), tire: std(0x111315, 0.94, 0), metal: std(0x858d94, 0.42, 0.72), tip: std(0xf4d35e, 0.5, 0.1),
+    green: std(0x3f4b38, 0.78, 0.12), green2: std(0x2c3529, 0.8, 0.15), deck: std(0x4c5154, 0.85, 0.3), bay: new THREE.MeshStandardMaterial({ color: 0x8d9690, roughness: 0.85, metalness: 0.1, emissive: 0x2a302c, side: THREE.DoubleSide }), glass2: new THREE.MeshStandardMaterial({ color: 0x152b3b, roughness: 0.12, metalness: 0.6, side: THREE.DoubleSide }), lampW: new THREE.MeshBasicMaterial({ color: 0xfff2d0 }),
     lampR: new THREE.MeshBasicMaterial({ color: 0xff2020 }), lampG: new THREE.MeshBasicMaterial({ color: 0x20ff70 }),
   };
 
@@ -72,29 +73,72 @@
     return K.done();
   }
 
-  /* --- 2) Militärtransporter: dicker grauer Rumpf, Hochdecker, T-Leitwerk, vier Propeller --- */
+  /* --- 2) Militärtransporter: dunkelgrüner Hochdecker mit echtem Laderaum, T-Leitwerk, vier Propeller, bewegliche Heckklappe (cargobay.js) --- */
+  // Rumpfschale aus Querschnitten [x, Mitte y, halbe Höhe, halbe Breite]; belly = unten offen lassen (Klappe), inner = Flächen nach innen
+  function shell(st, { belly = false, inner = false, k = 1 } = {}) {
+    const N = 44, pos = [], uv = [], idx = [], sg = (c, e) => Math.sign(c) * Math.pow(Math.abs(c), e);
+    for (const [x, cy, hh, hw] of st) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2 - X; pos.push(x / k, (cy + hh * sg(Math.sin(a), 0.5)) / k, hw * sg(Math.cos(a), 0.5) / k); uv.push(x / 4, i / N * 4); }
+    for (let s = 0; s + 1 < st.length; s++) for (let i = 0; i < N; i++) {
+      const f = Math.min(i, N - 1 - i); if (belly && f < 5) continue;   // Unterseite
+      const a = s * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1;
+      if (inner !== (st[s + 1][0] > st[s][0])) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
   function transporter() {
-    const K = kit(1.14), R = 1.75, y = 2.75, { add, box, cylX, ball, wheel, wing, fin, prop, pane } = K;
-    cylX(R, 15, M.grey, 1.6, y, 0, R, 28); ball(3.0, R, R, M.grey, 9.0, y, 0); pane(9.0, y, R, 3.0, 0.84, 1.14);
-    add(new THREE.CylinderGeometry(R, 0.45, 7.4, 26), M.grey, -9.4, y + 0.62, 0, 0, 0, -X - 0.17);
-    box(4.6, 0.12, 2.3, M.grey2, -8.0, y - 1.0, 0, 0, 0, -0.3);   // Heckrampe
-    box(5.2, 0.9, 2.7, M.grey, 0.6, y + 1.65, 0);                    // Flügelkasten auf dem Rumpf
+    const k = 1.14, K = kit(k), y = 2.75, { add, box, cylX, ball, wheel, wing, fin, prop } = K, G = M.green, D = M.green2;
+    const B = (x0, x1, y0, y1, z0, z1, mat) => box((x1 - x0) / k, (y1 - y0) / k, (z1 - z0) / k, mat, (x0 + x1) / 2 / k, (y0 + y1) / 2 / k, (z0 + z1) / 2 / k);   // Quader in Metern
+    const S = (st, o, mat) => add(shell(st, Object.assign({ k }, o)), mat, 0, 0, 0);
+    const C = 3.2, HH = 2.75, HW = 2.55;
+    const nose = [0, 0.18, 0.36, 0.54, 0.7, 0.83, 0.93, 0.985, 1].map(t => { const q = Math.max(0.02, Math.sqrt(1 - t * t)); return [10 + 3.7 * t, C - 0.75 * t * t, HH * q, HW * q]; });
+    S([[-7, C, HH, HW], [2, C, HH, HW], ...nose], {}, G);
+    S([[-7, C, HH - 0.2, HW - 0.2], [8.6, C, HH - 0.2, HW - 0.2]], { inner: true }, M.bay);
+    S([[-7, C, HH, HW], [-7.01, C, HH - 0.2, HW - 0.2]], {}, D);   // Rand der Öffnung
+    // Heck: läuft nach oben spitz zu, Unterseite bis x = -13 offen (dort sitzt die Klappe)
+    const tail = [[-7, C, HH, HW], [-9, 3.75, 2.2, 2.45], [-11, 4.35, 1.6, 2.28], [-13, 4.85, 1.1, 2.0]], end = [[-13, 4.85, 1.1, 2.0], [-15, 5.25, 0.72, 1.3], [-17, 5.6, 0.36, 0.5], [-17.4, 5.7, 0.05, 0.05]];
+    S(tail, { belly: true }, G); S(tail.map(([x, c, h, w]) => [x, c, h - 0.06, w - 0.06]), { belly: true, inner: true }, M.bay); S(end, {}, G); S([[-13, 4.85, 1.1, 2.0], [-13.01, 4.85, 0.02, 0.02]], { inner: true }, M.bay);
+    // Laderaum: Boden, Zurrschienen, Stirnwand, Spanten, Lampen
+    B(-7, 8.6, 1.0, 1.17, -2.05, 2.05, M.deck); for (const z of [-1.5, 0, 1.5]) B(-6.9, 8.5, 1.17, 1.185, z - 0.05, z + 0.05, M.metal);
+    B(-7.03, -6.9, 0.52, 1.1, -1.95, 1.95, G); B(8.5, 8.62, 1.1, 5.6, -2.2, 2.2, M.bay); for (const x of [-5, -2.5, 0, 2.5, 5, 7.5]) for (const s of [-1, 1]) B(x - 0.06, x + 0.06, 1.5, 4.7, s > 0 ? 2.2 : -2.34, s > 0 ? 2.34 : -2.2, M.metal);
+    for (const x of [-4.5, 0, 4.5]) B(x - 0.5, x + 0.5, 5.66, 5.72, -0.12, 0.12, M.lampW);
+    // Cockpitscheiben und Nase
+    const glass = (x0, x1, y0, y1, a0, a1) => {   // Feld auf der gewölbten Nase, 8 x 6 Teilflächen, liegt 3 cm über der Außenhaut
+      const pos = [], uv = [], idx = [], n = 8, r = 6;
+      for (let j = 0; j <= r; j++) for (let i = 0; i <= n; i++) {
+        const x = x0 + (x1 - x0) * j / r, yy = y0 + (y1 - y0) * j / r, f = a0 + (a1 - a0) * i / n; let lo = x, hi = 13.6;   // von vorne auf die Haut projizieren
+        const w = 2.05 * f, hit = q => { const t = Math.max(0, (q - 10) / 3.7), s = Math.sqrt(Math.max(0, 1 - t * t)), cy = C - 0.75 * t * t; return Math.pow(Math.abs((yy - cy) / (HH * s + 1e-6)), 4) + Math.pow(Math.abs(w / (HW * s + 1e-6)), 4) < 1; };
+        lo = 10; for (let it = 0; it < 22; it++) { const mid = (lo + hi) / 2; if (hit(mid)) lo = mid; else hi = mid; }
+        pos.push((lo + 0.045) / k, (yy + 0.03) / k, w / k); uv.push(i, j);
+      }
+      for (let j = 0; j < r; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, d = a + n + 1; idx.push(a, d, a + 1, a + 1, d, d + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); add(g, M.glass2, 0, 0, 0);
+    };
+    for (const [a, b] of [[-0.98, -0.52], [-0.48, -0.02], [0.02, 0.48], [0.52, 0.98]]) glass(12.55, 11.7, 4.0, 4.95, a, b);
     for (const s of [-1, 1]) {
-      for (const x of [6.0, -4.6]) box(0.9, 1.7, 0.05, M.grey2, x, y, s * R * 0.99);
-      for (let n = 0; n < 4; n++) add(new THREE.SphereGeometry(0.17, 8, 6), M.glass, 4.4 - n * 2.1, y + 0.5, s * R * 0.95, 0, 0, 0, [1, 1, 0.25]);
-      wing(s, 0.6, y + 2.0, 0.2, 18.4, 4.3, 1.9, 0.62, 1.5, -0.45, M.grey);
+      B(10.3, 11.3, 4.1, 4.7, s * 2.5 - 0.06, s * 2.5 + 0.06, M.glass);
+      B(6.4, 7.4, 1.35, 3.3, s * 2.56 - 0.03, s * 2.56 + 0.03, D);
+      for (let n = 0; n < 5; n++) add(new THREE.SphereGeometry(0.17, 10, 8), M.glass, (5 - n * 2.4) / k, 3.9 / k, s * 2.54 / k, 0, 0, 0, [1, 1, 0.25]);
+      wing(s, 0.6, y + 2.6, 0.2, 18.4, 4.3, 1.9, 0.62, 1.5, -0.45, G);
       for (const [z, r] of [[5.0, 0.8], [10.8, 0.72]]) {
-        const ey = y + 1.75 - z * 0.022;
-        cylX(r * 0.7, 3.4, M.grey2, 2.5, ey, s * z, r); add(new THREE.ConeGeometry(r * 0.7, 1.7, 18), M.grey2, -0.05, ey, s * z, 0, 0, X); cylX(r, 0.35, M.dark, 4.35, ey, s * z, r * 0.6);
+        const ey = y + 2.35 - z * 0.022;
+        cylX(r * 0.7, 3.4, D, 2.5, ey, s * z, r); add(new THREE.ConeGeometry(r * 0.7, 1.7, 18), D, -0.05, ey, s * z, 0, 0, X); cylX(r, 0.35, M.dark, 4.35, ey, s * z, r * 0.6);
         prop(4.6, ey, s * z, 8, 2.15, 0.3, M.dark);
       }
-      ball(3.3, 0.85, 0.75, M.grey, -0.9, 1.25, s * 1.75); for (const x of [0.7, -0.75, -2.2]) wheel(x, s * 1.9, 0.52, 0.5);   // Fahrwerksgondeln
-      wing(s, -13.6, y + 6.0, 0, 5.4, 2.7, 1.3, 0.3, 1.3, 0, M.grey);
-      add(new THREE.SphereGeometry(0.13, 8, 6), s < 0 ? M.lampR : M.lampG, -0.3, y + 1.56, s * 18.45);
+      ball(3.3, 0.85, 0.62, G, -0.9, 1.2, s * 2.74); for (const x of [0.7, -0.75, -2.2]) wheel(x, s * 2.68, 0.52, 0.5);   // Fahrwerksgondeln
+      wing(s, -13.6, y + 6.6, 0, 5.4, 2.7, 1.3, 0.3, 1.3, 0, G);
+      add(new THREE.SphereGeometry(0.13, 8, 6), s < 0 ? M.lampR : M.lampG, -0.3, y + 2.16, s * 18.45);
     }
-    fin(-10.9, y + 0.9, 4.6, 2.7, 5.1, 2.5, 0.36, M.grey);
-    box(0.22, 1.3, 0.22, M.metal, 8.0, 0.95, 0); for (const d of [-0.26, 0.26]) wheel(8.0, d, 0.42, 0.26);
-    return K.done();
+    box(5.4, 0.7, 3.6, G, 0.6, y + 2.68, 0);   // Flügelkasten auf dem Rumpf
+    fin(-11.6, y + 2.4, 4.6, 2.7, 4.5, 2.0, 0.36, G);
+    box(0.22, 1.0, 0.22, M.metal, 8.6, 0.7, 0); for (const d of [-0.26, 0.26]) wheel(8.6, d, 0.42, 0.26);
+    const m = K.done();
+    // Heckklappe: dreht sich am Scharnier (x = -7), zeigt nach hinten
+    const rp = [], rb = (w, h, d, mat, x, yy, z) => rp.push({ geo: new THREE.BoxGeometry(w, h, d), mat, p: [x, yy, z], r: [0, 0, 0] });
+    rb(6.5, 0.1, 3.9, M.deck, -3.25, -0.05, 0); rb(6.4, 0.1, 3.9, G, -3.2, -0.15, 0);
+    for (let n = 0; n < 11; n++) rb(0.06, 0.03, 3.6, M.metal, -0.5 - n * 0.57, 0.01, 0); for (const z of [-1.9, 1.9]) rb(6.4, 0.14, 0.08, M.tip, -3.2, 0.02, z);
+    const ramp = new THREE.Group(); ramp.position.set(-7, 1.17, 0); ramp.rotation.z = -0.395; ramp.add(partsToGroup(rp, true)); m.root.add(ramp); m.ramp = ramp;
+    return m;
   }
 
   /* --- 3) Kleinflugzeug: weiß-roter Hochdecker mit Streben, Propeller und festem Fahrwerk --- */

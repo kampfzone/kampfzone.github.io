@@ -939,7 +939,7 @@ function leaveSeat(silent) {
 function nearestFreeVehicle() {
   let best = -1, bd = 1e9;
   for (const v of vehicles) {
-    if (!freeForMe(v) || v.wreck) continue;
+    if (!freeForMe(v) || v.wreck || v.cargo) continue;   // cargo: im Transporter festgezurrt
     const d = Math.hypot(v.x - me.pos.x, v.z - me.pos.z);
     if (d < (v.ctype === 'gustav' ? 13 : window.BIGPLANE && BIGPLANE[v.ctype] ? BIGPLANE[v.ctype].enter : VK[v.kind].enter) && d < bd && Math.abs(v.y - me.pos.y) < 2.2) { bd = d; best = v.i; }
   }
@@ -966,7 +966,7 @@ function toggleRide() {
 // Antwort vom Host, wenn das Aufsteigen nicht geklappt hat
 function enterFailed(reason) {
   enterPending = 0;
-  showMsg(reason === 'busy' ? 'Das ist schon besetzt' : reason === 'wreck' ? '💥 Das Fahrzeug ist zerstört' : 'Zu weit weg – näher rangehen');
+  showMsg(reason === 'busy' ? 'Das ist schon besetzt' : reason === 'cargo' ? 'Festgezurrt im Transporter – erst die Heckklappe öffnen' : reason === 'wreck' ? '💥 Das Fahrzeug ist zerstört' : 'Zu weit weg – näher rangehen');
 }
 /* ---------- Fahrzeuge zerstören: Raketen (Raketenwerfer, Panzer, Heli) sprengen Fahrzeuge ----------
    Panzer halten 3 Treffer aus, alles andere explodiert beim ersten. Wer drinsitzt, stirbt. Das Wrack brennt,
@@ -1044,7 +1044,7 @@ function startRide(i) {
   } else if (v.kind === 'tank' && v.ctype === 'gustav') { ride.ctype = 'gustav'; ride.turret = 0; ride.barrelP = 0.35; showMsg(TOUCH ? 'SCHWERER GUSTAV!  Zielen = Rohr · FEUER = Riesengranate' : 'SCHWERER GUSTAV!  Maus = Rohr richten · Linksklick = Riesengranate (Bogenschuss) · W/S fahren · A/D lenken = neue Schienen legen · E aussteigen'); }
   else if (v.kind === 'tank') showMsg('PANZER!  Maus = Turm · Linksklick = Kanone · W/S fahren · A/D drehen · E aussteigen');
   else if (v.kind === 'plane' && v.ctype === 'jet') { ride.ctype = 'jet'; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.q = null; ride.air = false; ride.camQ = null; ride.gunAmmo = JET_AMMO; ride.gunReload = 0; ride.msl = JET_MSL; ride.mslReload = 0; ride.lock = -1; ride.gunHits = {}; showMsg(TOUCH ? 'KAMPFJET!  ▲ Gas (voll = Nachbrenner) · ▲ZIEHEN ab ~170 km/h · FEUER = Kanone · ZOOM = Rakete' : `KAMPFJET!  ${kbK('forward')} Schub (Vollgas = Nachbrenner) · ab ~170 km/h ${kbK('jump')} = hochziehen · Linksklick Kanone · Rechtsklick Lenkrakete`); }
-  else if (v.kind === 'plane' && window.BIGPLANE && BIGPLANE[v.ctype]) { const bp = BIGPLANE[v.ctype]; ride.ctype = v.ctype; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.bombs = 0; ride.rkts = 0; ride.bombHeld = false; showMsg(TOUCH ? `${bp.name.toUpperCase()}!  ▲ Gas · ▲ZIEHEN ab ~${Math.round(bp.P.rot * 3.6)} km/h` : `${bp.name.toUpperCase()}!  schwer und träge · ${kbK('forward')} Gas · ab ~${Math.round(bp.P.rot * 3.6)} km/h ${kbK('jump')} = hochziehen · braucht eine lange Piste · P = Luftfracht`); }
+  else if (v.kind === 'plane' && window.BIGPLANE && BIGPLANE[v.ctype]) { const bp = BIGPLANE[v.ctype]; ride.ctype = v.ctype; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.bombs = 0; ride.rkts = 0; ride.bombHeld = false; showMsg(TOUCH ? `${bp.name.toUpperCase()}!  ▲ Gas · ▲ZIEHEN ab ~${Math.round(bp.P.rot * 3.6)} km/h` : `${bp.name.toUpperCase()}!  schwer und träge · ${kbK('forward')} Gas · ab ~${Math.round(bp.P.rot * 3.6)} km/h ${kbK('jump')} = hochziehen · braucht eine lange Piste · P = Luftfracht${v.ctype === 'p4' ? ' · ' + kbK('ramp') + ' = Heckklappe' : ''}`); }
   else if (v.kind === 'plane') { ride.ctype = 'plane'; ride.thrl = 0; ride.pitch = 0; ride.planeV = 0; ride.bombs = PLANE_BOMBS; ride.bombReload = 0; ride.rkts = PLANE_RKTS; ride.rktReload = 0; ride.bombHeld = false; showMsg(TOUCH ? 'FLUGZEUG!  ▲ Gas · ▲ZIEHEN ab ~90 km/h = abheben · ◀ ▶ Kurven' : `FLUGZEUG!  ${kbK('forward')} Gas · ab ~90 km/h ${kbK('jump')} = hochziehen · ${kbK('crouch')} = Nase runter · ${kbK('left')}/${kbK('right')} Kurven`); }
   else if (v.kind === 'heli') { ride.heliAmmo = HELI_AMMO; ride.heliReload = 0; ride.pitch = 0; showMsg('HELIKOPTER!  Leertaste = steigen · C = sinken · W/S vor/zurück · A/D drehen · Linksklick = Raketen'); }
   else showMsg(TOUCH ? 'Moped – WHEELIE antippen!' : 'Aufgestiegen!  W Gas · S Bremse · A/D lenken · Leertaste Wheelie (antippen!) · E absteigen');

@@ -253,6 +253,7 @@ const KB_ACTIONS = [
   ['w5', 'Ladenwaffe', ['Digit5', ''], null], ['board', 'Punktestand', ['Tab', ''], null], ['inv', 'Inventar', ['KeyI', ''], null], ['jobCancel', 'Job abbrechen', ['KeyJ', ''], null],
   ['trackStart', 'Zur Startlinie (Rennstrecke)', ['KeyT', ''], null],
   ['tune', 'Tuning-Menü (im Auto)', ['KeyU', ''], null],
+  ['ramp', 'Heckklappe (Militärtransporter)', ['KeyO', ''], null],
   ['nitro', 'Nitro zünden (im Auto)', ['KeyN', ''], null],
   ['gearUp', 'Gang hoch (Auto, bei „Schalten: Manuell“)', ['', ''], null], ['gearDown', 'Gang runter (Auto, bei „Schalten: Manuell“)', ['', ''], null],
   ...['1', '2', '3', '4', '5', '6', 'R'].map(n => ['gear' + n, `H-Schaltung: Gang ${n}`, ['', ''], null]),
@@ -313,6 +314,7 @@ function kbDown(a, repeat) {
   else if (a === 'trackStart') trackToStart();
   else if (a === 'tune') openTuning();
   else if (a === 'nitro') useNitro();
+  else if (a === 'ramp') { if (window.cargoPress) cargoPress(); }
   else if (a === 'gearUp') shiftGear(1);
   else if (a === 'gearDown') shiftGear(-1);
   else if (/^gear[1-6R]$/.test(a)) shiftGear(0, a[4] === 'R' ? -1 : +a[4]);   // H-Schaltung: Gang direkt wählen

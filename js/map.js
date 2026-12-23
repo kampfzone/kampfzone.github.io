@@ -127,6 +127,7 @@ function driftLoop(P) {
 }
 function groundH(x, z, y = Infinity) {
   if (window.bunkerGH) { const bh = bunkerGH(x, z, y); if (bh !== undefined) return bh; }   // Atombunker (bunker.js)
+  if (window.cargoGH) { const ch = cargoGH(x, z, y); if (ch !== undefined) return ch; }   // Laderaum/Rampe des Transporters (cargobay.js)
   const L = liftH(x, z);
   let h = HILL ? hillRaw(x, z) : 0;
   for (const r of RAMPS) {
