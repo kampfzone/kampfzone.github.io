@@ -28,7 +28,8 @@
     const sf = new THREE.Group(); sf.position.set(s.safe[0], sg, s.safe[1]); scene.add(sf);
     box(0.9, 1.0, 0.7, M.safe, 0, 0.5, 0, sf);
     box(0.85, 0.06, 0.62, M.cash, 0, 0.55, 0, sf); box(0.3, 0.12, 0.2, M.gold, 0.2, 0.62, 0, sf);
-    const front = s.safe[1] > s.z ? -1 : 1;   // Tür zeigt in den Laden
+    if (s.yaw !== undefined) { r.rotation.y = s.yaw + Math.PI; sf.rotation.y = s.yaw; }   // echte Läden stehen schräg (laeden.js)
+    const front = s.yaw === undefined && s.safe[1] > s.z ? -1 : 1;   // Tür zeigt in den Laden
     s.door = new THREE.Group(); s.door.position.set(-0.45, 0.5, front * 0.36); sf.add(s.door);
     box(0.9, 0.95, 0.06, M.safe, 0.45, 0, 0, s.door); box(0.12, 0.12, 0.08, M.gold, 0.7, 0, front * 0.05, s.door);
     s.front = front;
@@ -118,7 +119,11 @@
   }
   // Startpunkt auf einer Straße, 60–100 m weg (sonst irgendwo im Kreis)
   function addCar() {
-    const P = playerPos(), streets = window.MAP_STREETS || [];
+    const P = playerPos(), streets = window.MAP_STREETS || [], D = flow(P);
+    if (D && D.size) {   // Veitsbronn: Straßenfeld, von dem ein Weg zum Spieler führt
+      const c = NET.at(P.x, P.z, 110).filter(n => D.has(n[2]) && Math.hypot(n[0] - P.x, n[1] - P.z) > 60), n = c[Math.floor(Math.random() * c.length)];
+      if (n) return chase.cars.push(makePoliceCar(n[0], n[1], Math.atan2(-(P.z - n[1]), P.x - n[0])));
+    }
     for (let k = 0; k < 40 && streets.length; k++) {
       const [x0, z0, x1, z1] = streets[Math.floor(Math.random() * streets.length)];
       const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0), d = Math.hypot(x - P.x, z - P.z);
@@ -140,8 +145,32 @@
   }
   // Straßen-Navigation: auf einer Straße fährt der Wagen an ihr entlang, an Kreuzungen biegt er ab
   function streetsAt(x, z) { return (window.MAP_STREETS || []).filter(([x0, z0, x1, z1]) => x > x0 - 1 && x < x1 + 1 && z > z0 - 1 && z < z1 + 1); }
+  /* Karten mit vielen kurzen Straßenstücken (Veitsbronn: alle 5 m ein Feld): Weg über die Straßen zum Spieler suchen.
+     Vom Spieler aus wird die Entfernung über die Straßenfelder verteilt (250 m Umkreis, höchstens alle 1,5 s neu). */
+  let NET = null, FLOW = null;
+  function flow(P) {
+    const S = window.MAP_STREETS || []; if (S.length < 3000) return null;
+    const C = 8, k = (i, j) => i * 65536 + j;
+    if (!NET || NET.n !== S.length) { NET = { n: S.length, g: new Map() }; S.forEach(([x0, z0, x1, z1], id) => { if (x1 - x0 > 12 || z1 - z0 > 12) return; const x = (x0 + x1) / 2, z = (z0 + z1) / 2, q = k(Math.floor(x / C), Math.floor(z / C)); let a = NET.g.get(q); if (!a) NET.g.set(q, a = []); a.push([x, z, id]); }); }
+    NET.at = NET.at || ((x, z, r) => { const o = []; for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) for (const n of NET.g.get(k(i, j)) || []) if (Math.hypot(n[0] - x, n[1] - z) < r) o.push(n); return o; });
+    const now = performance.now();
+    if (!FLOW || now - FLOW.t > 1500) {
+      const D = new Map(); let front = NET.at(P.x, P.z, 40); const d0 = Math.min(...front.map(n => Math.hypot(n[0] - P.x, n[1] - P.z)));
+      front = front.filter(n => Math.hypot(n[0] - P.x, n[1] - P.z) < d0 + 3); front.forEach(n => D.set(n[2], 0));
+      for (let step = 1; front.length && step < 120; step++) { const nx = []; for (const n of front) for (const m of NET.at(n[0], n[1], 7.6)) if (!D.has(m[2]) && Math.hypot(m[0] - P.x, m[1] - P.z) < 250) { D.set(m[2], step); nx.push(m); } front = nx; }
+      FLOW = { t: now, D };
+    }
+    return FLOW.D;
+  }
+  function steerNet(c, P, D) {
+    let best = null; for (const n of NET.at(c.x, c.z, 25)) if (D.has(n[2])) { const q = Math.hypot(n[0] - c.x, n[1] - c.z); if (!best || q < best[0]) best = [q, n]; }
+    if (!best) return [P.x, P.z];
+    let n = best[1]; for (let h = 0; h < 2; h++) { let m = null; for (const o of NET.at(n[0], n[1], 7.6)) if (D.has(o[2]) && D.get(o[2]) < D.get(n[2]) && (!m || D.get(o[2]) < D.get(m[2]))) m = o; if (!m) return [P.x, P.z]; n = m; }
+    return [n[0], n[1]];
+  }
   function steerTarget(c, P, d) {
     if (d < 30) return [P.x, P.z];   // nah dran: direkt drauf
+    const D = flow(P); if (D && D.size) return steerNet(c, P, D);
     const on = streetsAt(c.x, c.z);
     if (!on.length) {   // abseits: zur nächsten Straße oder direkt
       let best = null, bd = 1e9;
@@ -240,7 +269,7 @@
       if (s.robbedAt && now - s.robbedAt > COOLDOWN && d > 40) refill(s);
       if (!host()) continue;
       if (s.clerkId && !H.players[s.clerkId]) s.clerkId = null;
-      if (d < 35 && !s.clerkId && !s.robbedAt) spawnClerk(s);
+      if (d < (s.near || 35) && !s.clerkId && !s.robbedAt) spawnClerk(s);
       else if (s.clerkId && d > 60 && clerkAlive(s)) { removeBot(s.clerkId); s.clerkId = null; }
     }
     // Verkäufer erschossen → Alarm

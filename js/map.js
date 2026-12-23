@@ -4011,6 +4011,7 @@ if (MAP_ID === 'hafen') {
 } else if (MAP_ID === 'veitsbronn') buildVeitsbronnMap();
  else if (KREP_MAP) buildKreppendorfMap();
  else buildTokyoMap();
+if (window.buildRealShops) buildRealShops();   // echte Läden begehbar + ausraubbar (laeden.js)
 
 /* ======================= Hügelige Welt: sanftes Gelände unter der GANZEN Karte „Welt“ (auch Stadt, Dorf, Straßen) =======================
    Gebaut wird alles wie bisher auf ebenem Boden; danach hebt liftWorld jedes Objekt um die Geländehöhe liftH(x, z) an:
@@ -4203,11 +4204,12 @@ window.cullChunks = dt => {
 const LAMB = new Map(), FOG0 = { near: scene.fog.near, far: scene.fog.far, cam: camera.far, cull: CULL_DIST };
 const MAT_DEFAULT_OBC = THREE.Material.prototype.onBeforeCompile;
 function toLambert(m) {
-  if (!m || !(m.isMeshStandardMaterial || m.isMeshPhongMaterial) || m.onBeforeCompile !== MAT_DEFAULT_OBC) return m;   // eigene Shader (Lackierung) bleiben
+  if (!m || !(m.isMeshStandardMaterial || m.isMeshPhongMaterial) || (m.onBeforeCompile !== MAT_DEFAULT_OBC && !m.userData.shopClip)) return m;   // eigene Shader (Lackierung) bleiben
   let l = LAMB.get(m); if (l) return l;
   l = new THREE.MeshLambertMaterial({ map: m.map, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, transparent: m.transparent, opacity: m.opacity,
     side: m.side, alphaTest: m.alphaTest, vertexColors: m.vertexColors, depthWrite: m.depthWrite, depthTest: m.depthTest, fog: m.fog, skinning: m.skinning,
     morphTargets: m.morphTargets, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, visible: m.visible });
+  if (m.userData.shopClip) KZ_SHOPCLIP(l);   // Ladenöffnung (laeden.js)
   l.color = m.color; l.emissive = m.emissive;   // gleiche Farb-Objekte → Farbwechsel (Treffer, Tag/Nacht) wirken weiter
   l.userData.orig = m; l.userData.last = [m.opacity, m.visible, m.transparent, m.map, m.emissiveIntensity];
   LAMB.set(m, l); return l;
