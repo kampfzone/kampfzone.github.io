@@ -104,7 +104,7 @@
   }
   window.robChase = () => chase;
   // Sterne: 1 Stern = 1 Streifenwagen (max. 5). Mehr Sterne durch Tresor, erschossene Polizisten.
-  const LOST_TIME = 120000, GRACE = 10000;   // 10 s ohne Sicht wissen sie noch, wo du bist, dann suchen sie 2 Minuten
+  const LOST_TIME = 120000, GRACE = 6000;   // 6 s ohne Sicht wissen sie noch, wo du bist, dann suchen sie 2 Minuten
   function startChase(stars) {
     if (!host()) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
     if (!chase) { const P = playerPos(); chase = { cops: [], cars: [], stars: 0, lost: 0, hid: 0, seen: true, K: { x: P.x, y: P.y, z: P.z }, S: null, sT: 0, heli: null, dead: new Set() }; showMsg('🚨 Alarm! Die Polizei ist unterwegs!'); }
@@ -172,7 +172,7 @@
   }
   function steerTarget(c, P, d) {
     if (d < 30) return [P.x, P.z];   // nah dran: direkt drauf
-    const D = flow(P); if (D && D.size) return steerNet(c, P, D);
+    const D = flow(P); if (D) return D.size ? steerNet(c, P, D) : [P.x, P.z];   // abseits aller Straßen: direkt
     const on = streetsAt(c.x, c.z);
     if (!on.length) {   // abseits: zur nächsten Straße oder direkt
       let best = null, bd = 1e9;
@@ -245,6 +245,7 @@
   }
   function flyHeli(h, dt, now, pSp) {
     const G = goal(); h.a += dt * 0.3;
+    if (known() && Math.hypot(G.x - h.x, G.z - h.z) > 700) { h.x = G.x + Math.cos(h.a) * 330; h.z = G.z + Math.sin(h.a) * 330; h.y = G.y + 70; h.vx = h.vz = 0; }   // viel zu weit weg: neuer Hubschrauber kommt
     const tx = G.x + Math.cos(h.a) * 26, tz = G.z + Math.sin(h.a) * 26, dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz) || 1;
     const sp = Math.min(d * 0.9, Math.min(110, Math.max(45, pSp * 1.2 + 12))), k = 1 - Math.exp(-2.2 * dt);
     const lead = known() && riding() && ride.vel ? 1 : 0, lx = lead * (ride.vel.x || 0), lz = lead * (ride.vel.z || 0), lq = Math.min(1, 100 / (Math.hypot(lx, lz) || 1));
@@ -267,9 +268,10 @@
   }
   function comeBack(c, P, pSp) {
     const v = riding() ? ride.vel : me.vel, vx = v ? v.x : 0, vz = v ? v.z : 0, D = flow(P), S = window.MAP_STREETS || []; let pts = [];
-    if (D && D.size) pts = NET.at(P.x, P.z, 120).filter(n => D.has(n[2]));
+    if (D) pts = D.size ? NET.at(P.x, P.z, 120).filter(n => D.has(n[2])) : [];
     else for (let k = 0; k < 400 && S.length; k++) { const s = S[Math.floor(Math.random() * S.length)]; pts.push([s[0] + Math.random() * (s[2] - s[0]), s[1] + Math.random() * (s[3] - s[1])]); }
     pts = pts.filter(n => { const d = Math.hypot(n[0] - P.x, n[1] - P.z); return d > 45 && d < 120 && !chase.cars.some(o => o !== c && Math.hypot(o.x - n[0], o.z - n[1]) < 9); });
+    if (!pts.length) for (let k = 0; k < 24; k++) { const a = Math.random() * 6.28, q = 65 + Math.random() * 45; pts.push([P.x + Math.cos(a) * q, P.z + Math.sin(a) * q]); }   // querfeldein
     for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
     const ahead = n => (n[0] - P.x) * vx + (n[1] - P.z) * vz > 0;
     if (pSp > 8) pts = pts.filter(ahead).slice(0, 20).concat(pts.filter(n => !ahead(n)).slice(0, 20));
@@ -346,9 +348,9 @@
         const ox = c.x - o.x, oz = c.z - o.z, q = Math.hypot(ox, oz); if (q < 4 && q > 0.01) { c.x += ox / q * (4 - q) * 0.5; c.z += oz / q * (4 - q) * 0.5; }
       }
       // Rammen: Stoß + Schaden nach Tempo-Unterschied (Auto: schiebt es weg; zu Fuß: überfahren)
-      if (d < 3.4 && Math.abs(P.y - c.v.root.position.y) < 3 && now - c.ramT > 900 && now - ramAll > 450 && c.sp > 5) {
+      if (d < 3.4 && Math.abs(P.y - c.v.root.position.y) < 3 && now - c.ramT > 900 && now - ramAll > 900 && c.sp > 5) {
         c.ramT = ramAll = now;
-        const rel = riding() ? Math.max(5, Math.min(25, c.sp - pSp * 0.8)) : Math.min(22, c.sp), nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(4 + rel * (riding() ? 0.4 : 2));
+        const rel = riding() ? Math.max(5, Math.min(25, c.sp - pSp * 0.8)) : Math.min(22, c.sp), nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(3 + rel * (riding() ? 0.3 : 0.8));
         if (riding()) { ride.vel.x += nx * rel * 0.5; ride.vel.z += nz * rel * 0.5; ride.speed *= 0.8; }
         applyDamage(myId, hit, chase.cops[0] || 'police', typeof CAR_W !== 'undefined' ? CAR_W : 0, false);
         me.shake = Math.max(me.shake || 0, 0.5); sndThud(1); c.sp *= 0.6;
@@ -410,7 +412,7 @@
       const P = playerPos();
       const near = Math.min(1e9, ...chase.cars.map(c => Math.hypot(c.x - P.x, c.z - P.z)),
         ...chase.cops.filter(id => H.players[id] && H.players[id].alive).map(id => Math.hypot(H.players[id].x - P.x, H.players[id].z - P.z)));
-      chase.lost = Math.max(0, chase.hid - GRACE);   // nur wer 10 s von niemandem gesehen wird, ist außer Sicht
+      chase.lost = Math.max(0, chase.hid - GRACE);   // nur wer 6 s von niemandem gesehen wird, ist außer Sicht
       if (!alive()) endChase('🚔 Erwischt! Die Polizei hat dich gestellt.');
       else if (chase.lost >= LOST_TIME) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
       else if (!rob && tick % 20 === 0) {

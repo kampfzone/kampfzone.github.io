@@ -1577,8 +1577,10 @@ function jetRide(dt) {
     if (ride.blocked && v > 8) crash = true;
     // Kartenrand: automatisch wenden
     const XMIN = -430, XMAX = 1750, ZM = 430, ZMAX = WELT_ZS - 10;
-    if (ride.pos.x < XMIN || ride.pos.x > XMAX || ride.pos.z < -ZM || ride.pos.z > ZMAX) {
-      ride.pos.x = Math.max(XMIN, Math.min(XMAX, ride.pos.x)); ride.pos.z = Math.max(-ZM, Math.min(ZMAX, ride.pos.z));
+    const veitsEdge = window.veitsActive ? !veitsActive(ride.pos.x, ride.pos.z) : false;   // Veitsbronn (groß): Rand = Ende der aktiven Kacheln, nicht der Welt-Kasten
+    if (window.veitsActive ? veitsEdge : (ride.pos.x < XMIN || ride.pos.x > XMAX || ride.pos.z < -ZM || ride.pos.z > ZMAX)) {
+      if (window.veitsActive) { ride.pos.x -= ride.vel.x * dt * 1.5; ride.pos.z -= ride.vel.z * dt * 1.5; }
+      else { ride.pos.x = Math.max(XMIN, Math.min(XMAX, ride.pos.x)); ride.pos.z = Math.max(-ZM, Math.min(ZMAX, ride.pos.z)); }
       q.premultiply(_jq.setFromAxisAngle(AX_Y, Math.PI * 0.9 * dt));
       if (!ride.edgeMsg || performance.now() - ride.edgeMsg > 3000) { ride.edgeMsg = performance.now(); showMsg('Kartenrand – bitte umkehren'); }
     }

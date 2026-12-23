@@ -402,13 +402,13 @@ function updateBots(dt, now) {
       const fwd = d > grange * 1.3 ? 1 : d < grange * 0.5 ? -0.7 : 0;
       wx = dx / d * fwd + (-dz / d) * b.strafe; wz = dz / d * fwd + (dx / d) * b.strafe;
       if (now > b.nextShot) {
-        b.nextShot = now + grate * D.rate * (0.9 + Math.random() * 0.5);
+        b.nextShot = now + grate * D.rate * (b.cop ? 2.2 : 1) * (0.9 + Math.random() * 0.5);
         const moving = Math.hypot(t.x - (t._px || t.x), t.z - (t._pz || t.z)) > 0.2;
         let chance = Math.max(0.06, Math.min(D.cap, (0.6 - Math.max(0, d - grange) * 0.02 - d * 0.004) * D.aim)) * (moving ? 0.8 : 1) * ((t.f & 1) ? 0.75 : 1);
         const hit = Math.random() < chance;
         const end = [t.x + (hit ? 0 : (Math.random() - 0.5) * 2), t.y + 1.2 + (hit ? 0 : Math.random() * 1.2 - 0.3), t.z + (hit ? 0 : (Math.random() - 0.5) * 2)];
         broadcast({ t: 'shot', id: b.id, w: gw, o: [b.pos.x, b.pos.y + 1.3, b.pos.z], e: [end] });
-        if (hit) applyDamage(b.target, Math.round(gdmg * D.dmg * (Math.random() < D.head ? 2 : 1)), b.id, gw, false);
+        if (hit) applyDamage(b.target, Math.round(gdmg * D.dmg * (b.cop ? 0.3 : 1) * (Math.random() < D.head ? 2 : 1)), b.id, gw, false);
       }
     } else {
       b.crouchT = 0;
