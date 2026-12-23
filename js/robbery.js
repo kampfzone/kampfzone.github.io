@@ -104,18 +104,19 @@
   }
   window.robChase = () => chase;
   // Sterne: 1 Stern = 1 Streifenwagen (max. 5). Mehr Sterne durch Tresor, erschossene Polizisten.
-  const LOST_TIME = 120000, SIGHT = 85;   // die Polizei sucht 2 Minuten, bevor sie aufgibt
+  const LOST_TIME = 120000, GRACE = 10000;   // 10 s ohne Sicht wissen sie noch, wo du bist, dann suchen sie 2 Minuten
   function startChase(stars) {
     if (!host()) return showMsg('🚨 Alarm! (Polizei kommt nur, wenn du das Spiel gestartet hast)');
-    if (!chase) { chase = { cops: [], cars: [], stars: 0, lost: 0, dead: new Set() }; showMsg('🚨 Alarm! Die Polizei ist unterwegs!'); }
-    chase.lost = 0;
+    if (!chase) { const P = playerPos(); chase = { cops: [], cars: [], stars: 0, lost: 0, hid: 0, seen: true, K: { x: P.x, y: P.y, z: P.z }, S: null, sT: 0, heli: null, dead: new Set() }; showMsg('🚨 Alarm! Die Polizei ist unterwegs!'); }
+    chase.lost = chase.hid = 0; const Q = playerPos(); chase.K = { x: Q.x, y: Q.y, z: Q.z };
     setStars(Math.max(chase.stars, stars));
   }
   window.robWanted = startChase;   // zum Testen: robWanted(3)
   window.robEnd = msg => { if (chase) endChase(msg); };   // Spedition (company.js): LKW gestellt
   function setStars(n) {
     chase.stars = Math.min(5, n);
-    while (chase.cars.length < chase.stars) addCar();
+    while (chase.cars.length < chase.stars + 1) addCar();   // immer ein Wagen mehr als Sterne
+    if (chase.stars >= 2 && !chase.heli) chase.heli = makeCopHeli();
   }
   // Startpunkt auf einer Straße, 60–100 m weg (sonst irgendwo im Kreis)
   function addCar() {
@@ -135,6 +136,7 @@
   function endChase(msg) {
     for (const id of chase.cops) removeBot(id);
     for (const c of chase.cars) scene.remove(c.v.root);
+    if (chase.heli) scene.remove(chase.heli.v.root, chase.heli.cone);
     chase = null; siren(0); showMsg(msg);
   }
   const riding = () => typeof ride !== 'undefined' && ride.v >= 0;
@@ -165,7 +167,7 @@
   function steerNet(c, P, D) {
     let best = null; for (const n of NET.at(c.x, c.z, 25)) if (D.has(n[2])) { const q = Math.hypot(n[0] - c.x, n[1] - c.z); if (!best || q < best[0]) best = [q, n]; }
     if (!best) return [P.x, P.z];
-    let n = best[1]; for (let h = 0; h < 2; h++) { let m = null; for (const o of NET.at(n[0], n[1], 7.6)) if (D.has(o[2]) && D.get(o[2]) < D.get(n[2]) && (!m || D.get(o[2]) < D.get(m[2]))) m = o; if (!m) return [P.x, P.z]; n = m; }
+    let n = best[1]; for (let h = 0, m2 = 2 + Math.floor((c.sp || 0) / 14); h < m2; h++) { let m = null; for (const o of NET.at(n[0], n[1], 7.6)) if (D.has(o[2]) && D.get(o[2]) < D.get(n[2]) && (!m || D.get(o[2]) < D.get(m[2]))) m = o; if (!m) return [P.x, P.z]; n = m; }
     return [n[0], n[1]];
   }
   function steerTarget(c, P, d) {
@@ -209,45 +211,147 @@
     sirO.frequency.setValueAtTime(Math.floor(performance.now() / 650) % 2 ? 466 : 622, actx.currentTime);
     if (vol <= 0) { const o = sirO; sirO = null; setTimeout(() => { try { o.stop(); } catch (e) {} }, 400); }
   }
-  let lastT = performance.now();
+  /* ---------- Hartnäckige Verfolgung: Sicht, Hubschrauber, Wagen, die wieder vor dir auftauchen ---------- */
+  let heliPaint = null, coneMat = null, coneGeo = null;
+  function makeCopHeli() {
+    if (!heliPaint) {
+      heliPaint = new THREE.MeshStandardMaterial({ color: 0x1b4f9c, roughness: 0.4, metalness: 0.35 });
+      coneMat = new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false });
+      coneGeo = new THREE.ConeGeometry(1, 1, 20, 1, true); coneGeo.translate(0, -0.5, 0); coneGeo.rotateX(-Math.PI / 2);
+    }
+    const old = HELI_MAT.body; let v;
+    HELI_MAT.body = heliPaint; try { v = makeHeli(); } finally { HELI_MAT.body = old; }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), lbOn); lamp.position.set(-0.4, 0.75, 0); v.root.add(lamp);
+    const cone = new THREE.Mesh(coneGeo, coneMat); cone.frustumCulled = false; scene.add(cone);
+    const P = playerPos(), a = Math.random() * 6.28;
+    return { v, cone, lamp, x: P.x + Math.cos(a) * 220, z: P.z + Math.sin(a) * 220, y: P.y + 60, vx: 0, vz: 0, a };
+  }
+  const known = () => chase.hid < GRACE;   // wissen sie gerade, wo du bist?
+  function goal() { return known() || !chase.S ? chase.K : chase.S; }
+  // Alle 0,25 s: Sieht dich ein Wagen, ein Polizist oder der Hubschrauber?
+  let sightT = 0;
+  function sight(now) {
+    if (now - sightT < 250) return;
+    const step = Math.min(500, now - sightT); sightT = now;
+    const P = playerPos(), py = P.y + 1.3, sees = (x, y, z, r) => Math.hypot(x - P.x, z - P.z) < r && lineOfSight(x, y, z, P.x, py, P.z), h = chase.heli;
+    chase.seen = !!(h && sees(h.x, h.y, h.z, 320)) || chase.cars.some(c => sees(c.x, c.v.root.position.y + 1.5, c.z, 130))
+      || chase.cops.some(id => { const p = H.players[id]; return p && p.alive && sees(p.x, p.y + 1.6, p.z, 130); });
+    chase.hid = chase.seen ? 0 : chase.hid + step;
+    if (known()) { chase.K = { x: P.x, y: P.y, z: P.z }; chase.S = null; }
+    else if (now - chase.sT > 7000 || !chase.S) {   // Suche: immer größere Kreise um die letzte bekannte Stelle
+      chase.sT = now; const R = Math.min(90, 12 + (chase.hid - GRACE) / 900), a = Math.random() * 6.28, q = R * Math.sqrt(Math.random());
+      chase.S = { x: chase.K.x + Math.cos(a) * q, y: chase.K.y, z: chase.K.z + Math.sin(a) * q };
+    }
+  }
+  function flyHeli(h, dt, now, pSp) {
+    const G = goal(); h.a += dt * 0.3;
+    const tx = G.x + Math.cos(h.a) * 26, tz = G.z + Math.sin(h.a) * 26, dx = tx - h.x, dz = tz - h.z, d = Math.hypot(dx, dz) || 1;
+    const sp = Math.min(d * 0.9, Math.min(110, Math.max(45, pSp * 1.2 + 12))), k = 1 - Math.exp(-2.2 * dt);
+    const lead = known() && riding() && ride.vel ? 1 : 0, lx = lead * (ride.vel.x || 0), lz = lead * (ride.vel.z || 0), lq = Math.min(1, 100 / (Math.hypot(lx, lz) || 1));
+    h.vx += (dx / d * sp + lx * lq - h.vx) * k; h.vz += (dz / d * sp + lz * lq - h.vz) * k;
+    h.x += h.vx * dt; h.z += h.vz * dt;
+    const ty = Math.max(groundH(h.x, h.z) + 24, G.y + 36); h.y += (ty - h.y) * (1 - Math.exp(-1.6 * dt));
+    const v = Math.hypot(h.vx, h.vz), r = h.v.root, want = v > 4 ? Math.atan2(-h.vz, h.vx) : Math.atan2(-(G.z - h.z), G.x - h.x);
+    let dy = want - r.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    r.rotation.y += dy * Math.min(1, dt * 2.5); r.rotation.z = -Math.min(0.28, v * 0.006); r.position.set(h.x, h.y, h.z);
+    h.v.rotor.rotation.y += dt * 32; h.v.tail.rotation.z += dt * 50; h.lamp.material = Math.floor(now / 180) % 2 ? lbOn : lbOff;
+    const gy = known() ? G.y : groundH(G.x, G.z), L = Math.hypot(G.x - h.x, G.z - h.z, gy - h.y);
+    h.cone.visible = L < 160; h.cone.position.set(h.x, h.y + 0.6, h.z); h.cone.lookAt(G.x, gy, G.z); h.cone.scale.set(4.5, 4.5, L + 1);
+  }
+  // Abgehängter Wagen: kommt ungesehen auf einer Straße in deiner Nähe wieder (am liebsten vor dir)
+  const _pv = new THREE.Vector3();
+  function hidden(x, z) {
+    const y = groundH(x, z) + 1; _pv.set(x, y, z).project(camera);
+    if (_pv.z > 1 || Math.abs(_pv.x) > 1.15 || Math.abs(_pv.y) > 1.3) return true;
+    return !lineOfSight(camera.position.x, camera.position.y, camera.position.z, x, y, z);
+  }
+  function comeBack(c, P, pSp) {
+    const v = riding() ? ride.vel : me.vel, vx = v ? v.x : 0, vz = v ? v.z : 0, D = flow(P), S = window.MAP_STREETS || []; let pts = [];
+    if (D && D.size) pts = NET.at(P.x, P.z, 120).filter(n => D.has(n[2]));
+    else for (let k = 0; k < 400 && S.length; k++) { const s = S[Math.floor(Math.random() * S.length)]; pts.push([s[0] + Math.random() * (s[2] - s[0]), s[1] + Math.random() * (s[3] - s[1])]); }
+    pts = pts.filter(n => { const d = Math.hypot(n[0] - P.x, n[1] - P.z); return d > 45 && d < 120 && !chase.cars.some(o => o !== c && Math.hypot(o.x - n[0], o.z - n[1]) < 9); });
+    for (let i = pts.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pts[i], pts[j]] = [pts[j], pts[i]]; }
+    const ahead = n => (n[0] - P.x) * vx + (n[1] - P.z) * vz > 0;
+    if (pSp > 8) pts = pts.filter(ahead).slice(0, 20).concat(pts.filter(n => !ahead(n)).slice(0, 20));
+    const n = pts.slice(0, 40).find(q => hidden(q[0], q[1])); if (!n) return false;
+    c.x = n[0]; c.z = n[1]; c.yaw = Math.atan2(-(P.z - c.z), P.x - c.x); c.sp = ahead(n) ? 8 : Math.min(60, pSp + 6); c.best = 1e9; c.bestT = c.farT = 0;
+    return true;
+  }
+  // Polizist zu Fuß ohne Sicht: läuft zu deiner letzten Stelle, in echten Läden durch die Tür, um Hindernisse herum
+  window.copWaypoint = function (b) {
+    if (!chase) return null;
+    const now = performance.now(), x = b.pos.x, z = b.pos.z;
+    if (b.detT > now) return b.det;
+    if (!b.mT || now - b.mT > 900) {
+      if (b.mT && now - b.mT < 1500 && Math.hypot(x - b.mx, z - b.mz) < 1.2) {   // hängt fest: seitlich vorbei
+        const G = goal(), a = Math.atan2(G.z - z, G.x - x) + (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 0.8), q = 6 + Math.random() * 9;
+        b.det = [x + Math.cos(a) * q, z + Math.sin(a) * q]; b.detT = now + 1100 + Math.random() * 900; b.mT = 0; return b.det;
+      }
+      b.mT = now; b.mx = x; b.mz = z;
+    }
+    const G = goal(), in1 = window.shopAt && shopAt(x, z), in2 = window.shopAt && shopAt(G.x, G.z);
+    if (in1 !== in2) {
+      const s = in2 || in1, [u, v] = s.L(x, z), door = Math.abs(u - s.du) < 0.7 && v < 2.4 && v > -2.2;
+      if (in1 && in1 !== in2) { const [p, q] = in1.L(x, z); return in1.P(in1.du, Math.abs(p - in1.du) < 0.7 && q > -2.2 ? 2.2 : -1.4); }
+      return s.P(s.du, door ? -1.8 : 1.7);
+    }
+    return [G.x, G.z];
+  };
+  window.copSpeed = (b, base) => { const P = chase ? chase.K : null, d = P ? Math.hypot(P.x - b.pos.x, P.z - b.pos.z) : 0; return d > 30 ? 11.5 : d > 12 ? 9.5 : Math.max(base, 6.5); };
+
+  let lastT = performance.now(), ramAll = 0;
   function driveCars() {
     const now = performance.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
     if (!chase) return;
-    const P = playerPos(), pSp = playerSpeed(), maxSp = 20 + chase.stars * 2.5;   // 25–32 m/s (90–115 km/h)
+    sight(now);
+    const P = playerPos(), pSp = playerSpeed(), kn = known(), G = goal(), maxSp = 28 + chase.stars * 3;   // 31–43 m/s, beim Aufholen mehr
+    if (chase.heli) flyHeli(chase.heli, dt, now, pSp);
     let nearest = 1e9;
     for (const c of chase.cars) {
       const bl = Math.floor(now / 140 + c.ph * 4) % 2;
       c.l1.material = bl ? lbOn : lbOff; c.l2.material = bl ? lbOff : lbOn;
-      const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz);
+      const dx = P.x - c.x, dz = P.z - c.z, d = Math.hypot(dx, dz), g = Math.hypot(G.x - c.x, G.z - c.z);
       nearest = Math.min(nearest, d);
-      if (c.out) {   // Polizisten stehen draußen – fährt der Spieler weg, steigen sie wieder ein
-        if (pSp > 7 && d > 28) {
+      if (c.out) {   // Polizisten stehen draußen – bist du weg, steigen sie wieder ein
+        if (kn && ((pSp > 6 && d > 24) || d > 50) && c.crew.every(id => !H.players[id] || Math.hypot(H.players[id].x - P.x, H.players[id].z - P.z) > 24)) {
           for (const id of c.crew) if (H.players[id] && H.players[id].alive) removeBot(id);
-          chase.cops = chase.cops.filter(id => H.players[id]); c.crew = []; c.out = false; c.sp = 0;
+          chase.cops = chase.cops.filter(id => H.players[id]); c.crew = []; c.out = false; c.sp = 0; c.footT = 0; c.best = 1e9; c.bestT = 0;
         }
         continue;
       }
-      if (d < 16 && pSp < 3) {   // Spieler steht: anhalten, 2 Polizisten steigen aus
+      c.footT = kn && !riding() && d < 18 ? (c.footT || 0) + dt : 0;
+      // Du stehst, läufst schon länger um den Wagen herum oder sie suchen dich hier: 2 Polizisten steigen aus
+      if (kn ? (d < 16 && pSp < 3) || c.footT > 1.8 : Math.hypot(chase.K.x - c.x, chase.K.z - c.z) < 20) {
         c.out = true; c.sp = 0;
         const sx = -Math.sin(c.yaw) * 2.3, sz = -Math.cos(c.yaw) * 2.3;
         c.crew = [spawnCop(c.x + sx, c.z + sz), spawnCop(c.x - sx, c.z - sz)];
         continue;
       }
-      const [tx, tz] = steerTarget(c, P, d);
+      // Abgehängt (weit weg) oder kommt seit 7 s nicht näher: an anderer Stelle wieder auftauchen
+      if (kn) {
+        c.farT = d > 165 ? (c.farT || 0) + dt : 0;
+        if (!c.bestT || d < (c.best || 1e9) - 4) { c.best = d; c.bestT = now; }
+        if ((c.farT > 1 || (d > 70 && now - c.bestT > 7000)) && now > (c.backT || 0) && hidden(c.x, c.z)) { c.backT = now + 1200; comeBack(c, P, pSp); continue; }
+      }
+      const [tx, tz] = steerTarget(c, G, g);
       const want = Math.atan2(-(tz - c.z), tx - c.x);
       let dy = want - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      c.yaw += Math.max(-1, Math.min(1, dy * 3)) * 2.2 * dt;
-      const turnSlow = Math.abs(dy) > 1.2 ? 0.45 : 1;
-      const target = Math.min(maxSp * turnSlow, d < 12 ? Math.max(pSp + 6, 8) : maxSp);
-      c.sp += Math.max(-14, Math.min(9, target - c.sp)) * dt * 1.4;
+      c.yaw += Math.max(-1, Math.min(1, dy * 3)) * 2.7 * dt;
+      const turnSlow = Math.abs(dy) > 1.2 ? 0.35 : Math.abs(dy) > 0.45 ? 0.65 : 1;
+      const run = !kn ? Math.min(maxSp, 22) : d > 45 ? Math.min(95, Math.max(maxSp, pSp + 12 + (d - 45) * 0.12)) : Math.max(Math.min(maxSp, pSp + 14), pSp + 8);
+      const target = kn && d < 12 ? Math.max(pSp + 6, 8) : run * turnSlow;
+      c.sp += Math.max(-16, Math.min(12, target - c.sp)) * dt * 1.6;
       c.x += Math.cos(c.yaw) * c.sp * dt; c.z += -Math.sin(c.yaw) * c.sp * dt;
-      // Rammen: Stoß + Schaden (Auto: schiebt es weg; zu Fuß: überfahren)
-      if (d < 3.4 && now - c.ramT > 900 && c.sp > 5) {
-        c.ramT = now;
-        const nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(4 + c.sp * (riding() ? 0.4 : 2));
-        if (riding()) { ride.vel.x += nx * c.sp * 0.5; ride.vel.z += nz * c.sp * 0.5; ride.speed *= 0.7; }
+      for (const o of chase.cars) if (o !== c) {   // Wagen fahren nicht ineinander
+        const ox = c.x - o.x, oz = c.z - o.z, q = Math.hypot(ox, oz); if (q < 4 && q > 0.01) { c.x += ox / q * (4 - q) * 0.5; c.z += oz / q * (4 - q) * 0.5; }
+      }
+      // Rammen: Stoß + Schaden nach Tempo-Unterschied (Auto: schiebt es weg; zu Fuß: überfahren)
+      if (d < 3.4 && Math.abs(P.y - c.v.root.position.y) < 3 && now - c.ramT > 900 && now - ramAll > 450 && c.sp > 5) {
+        c.ramT = ramAll = now;
+        const rel = riding() ? Math.max(5, Math.min(25, c.sp - pSp * 0.8)) : Math.min(22, c.sp), nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(4 + rel * (riding() ? 0.4 : 2));
+        if (riding()) { ride.vel.x += nx * rel * 0.5; ride.vel.z += nz * rel * 0.5; ride.speed *= 0.8; }
         applyDamage(myId, hit, chase.cops[0] || 'police', typeof CAR_W !== 'undefined' ? CAR_W : 0, false);
-        me.shake = Math.max(me.shake || 0, 0.5); sndThud(1); c.sp *= 0.5;
+        me.shake = Math.max(me.shake || 0, 0.5); sndThud(1); c.sp *= 0.6;
         showMsg('💥 Die Polizei rammt dich!');
       }
       c.v.root.position.set(c.x, groundH(c.x, c.z), c.z);
@@ -306,13 +410,13 @@
       const P = playerPos();
       const near = Math.min(1e9, ...chase.cars.map(c => Math.hypot(c.x - P.x, c.z - P.z)),
         ...chase.cops.filter(id => H.players[id] && H.players[id].alive).map(id => Math.hypot(H.players[id].x - P.x, H.players[id].z - P.z)));
-      chase.lost = near > SIGHT ? chase.lost + 50 : 0;
+      chase.lost = Math.max(0, chase.hid - GRACE);   // nur wer 10 s von niemandem gesehen wird, ist außer Sicht
       if (!alive()) endChase('🚔 Erwischt! Die Polizei hat dich gestellt.');
       else if (chase.lost >= LOST_TIME) endChase('😎 Entkommen! Die Polizei hat dich verloren.');
       else if (!rob && tick % 20 === 0) {
         const st = '⭐'.repeat(chase.stars) + '☆'.repeat(5 - chase.stars);
         showMsg('🚨 ' + st + (chase.lost ? ' · außer Sicht – noch ' + Math.ceil((LOST_TIME - chase.lost) / 1000) + ' s versteckt bleiben!'
-          : ' FAHNDUNG – hau ab! · 🚓 ' + chase.cars.length + ' Streifenwagen, nächster in ' + Math.round(near) + ' m'));
+          : ' FAHNDUNG – hau ab! · 🚓 ' + chase.cars.length + ' Streifenwagen' + (chase.heli ? ' + 🚁' : '') + ', nächster in ' + Math.round(near) + ' m'));
       }
     }
   }, 50);

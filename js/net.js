@@ -377,12 +377,12 @@ function updateBots(dt, now) {
     b.think -= dt;
     if (b.think <= 0) {
       b.think = D.think + Math.random() * 0.2;
-      let best = null, bd = D.see;
+      let best = null, bd = b.cop ? Math.max(110, D.see) : D.see;   // Polizei sieht weiter
       for (const id in H.players) {
         if (!isEnemy(id)) continue;
         const q = H.players[id]; if (!q.alive) continue;
         const d = Math.hypot(q.x - b.pos.x, q.z - b.pos.z);
-        const sneaky = (q.f & 2) || (q.f & 1) ? 0.6 : 1;   // Schleichende/geduckte werden später entdeckt
+        const sneaky = !b.cop && (q.f & 2) || (q.f & 1) ? 0.6 : 1;   // Schleichende/geduckte werden später entdeckt
         if (d < bd * sneaky && lineOfSight(b.pos.x, b.pos.y + EYE, b.pos.z, q.x, q.y + 1.3, q.z)) { bd = d; best = id; }
       }
       if (best && best !== b.target) b.nextShot = Math.max(b.nextShot, now + D.react[0] + Math.random() * D.react[1]);   // Reaktionszeit
@@ -412,14 +412,16 @@ function updateBots(dt, now) {
       }
     } else {
       b.crouchT = 0;
-      if (!b.wp || Math.hypot(b.wp[0] - b.pos.x, b.wp[1] - b.pos.z) < 2) b.wp = pickWaypoint(b);
+      const cw = b.cop && window.copWaypoint ? copWaypoint(b) : null;   // Polizei läuft gezielt zu dir (robbery.js)
+      if (cw) b.wp = cw;
+      else if (!b.wp || Math.hypot(b.wp[0] - b.pos.x, b.wp[1] - b.pos.z) < 2) b.wp = pickWaypoint(b);
       const dx = b.wp[0] - b.pos.x, dz = b.wp[1] - b.pos.z, d = Math.hypot(dx, dz) || 1;
       wx = dx / d; wz = dz / d;
       let dy = Math.atan2(-dx, -dz) - b.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       b.yaw += dy * Math.min(1, dt * 6); b.pitch *= 0.9;
     }
     b.crouchT = Math.max(0, b.crouchT - dt);
-    const l = Math.hypot(wx, wz) || 1, sp = b.crouchT > 0 ? D.speed / 2 : D.speed;
+    const l = Math.hypot(wx, wz) || 1, sp = b.crouchT > 0 ? D.speed / 2 : b.cop && window.copSpeed ? copSpeed(b, D.speed) : D.speed;
     const acc = 1 - Math.exp(-10 * dt);
     b.vel.x += (wx / l * sp - b.vel.x) * acc; b.vel.z += (wz / l * sp - b.vel.z) * acc;
     b.vel.y = Math.max(-30, b.vel.y - GRAV * dt);

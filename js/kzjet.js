@@ -16,11 +16,11 @@ function kzJetLoad() {
 if (MAP_ID === 'veitsbronn' && window.VEITS) {
   const A = [-1452, 3733], B = [-2078, 3772], L = Math.hypot(B[0] - A[0], B[1] - A[1]), ux = (B[0] - A[0]) / L, uz = (B[1] - A[1]) / L, nx = -uz, nz = ux, head = Math.atan2(-uz, ux);
   const gh = (x, z) => (window.krepH ? krepH(x, z) : 0) + (typeof liftH === 'function' ? liftH(x, z) : 0);
-  for (const q of [-10, 10]) {
+  // Wunsch 2026-12-23: statt der neuen Kampfzone-Jets (jt 4) die Jets aus den anderen Welten (Falke, Adler, Milan, Schatten)
+  [[-30, 0], [-10, 1], [10, 2], [30, 3]].forEach(([q, jt]) => {
     const x = A[0] + ux * 85 + nx * q, z = A[1] + uz * 85 + nz * q;
-    MAP_VEHICLES.push({ x, z, y: gh(x, z) + 0.3, yaw: head, kind: 'plane', ctype: 'jet', jt: 4 });
-  }
-  kzJetLoad();
+    MAP_VEHICLES.push({ x, z, y: gh(x, z) + 0.3, yaw: head, kind: 'plane', ctype: 'jet', jt });
+  });
 }
 function makeKzJet(i) {
   const root = new THREE.Group(); root.rotation.order = 'YXZ';
