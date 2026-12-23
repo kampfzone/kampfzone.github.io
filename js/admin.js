@@ -21,7 +21,7 @@
   let box = null, list = null, cnt = null, sel = null, open = true;
   function build() {
     if (box || !isAdmin()) return;
-    box = document.createElement('div');
+    box = document.createElement('div'); box.id = 'admBox';
     box.style.cssText = 'position:fixed;right:12px;top:90px;width:250px;max-height:60vh;overflow:auto;z-index:9999;background:rgba(15,18,24,.92);border:2px solid #e8b623;border-radius:10px;color:#fff;font:13px sans-serif;padding:10px;pointer-events:auto';
     box.innerHTML = '<div style="font-weight:bold;color:#e8b623;margin-bottom:6px">🛡️ ADMIN <span style="float:right;color:#aaa;font-weight:normal">K = zu</span></div><div id="admCnt" style="margin-bottom:8px"></div><div id="admList"></div><div id="admMsg" style="margin-top:6px;color:#8f8"></div>';
     document.body.appendChild(box);

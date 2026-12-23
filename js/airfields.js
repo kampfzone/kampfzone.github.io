@@ -88,7 +88,7 @@
   /* --- große Flugzeuge: Flugwerte und Modell --- */
   // P: stall/rot = Abhebe-Tempo (m/s), vmax, thrust (Beschleunigung), agil = Wendigkeit, bank = max. Querlage, crashVy = härteste Landung
   window.BIGPLANE = {
-    p2: { name: 'Passagierjet', short: 'Passagierjet', cls: 2, enter: 12, agil: 0.62, bank: 0.7, crashVy: -5,
+    p2: { name: 'Passagierjet', short: 'Passagierjet', cls: 2, enter: 12, agil: 0.62, bank: 0.7, turnK: 1.05, crashVy: -5,
       P: { stall: 30, rot: 32, vmax: 78, thrust: 3.6, ceil: 420 } },
     p4: { name: 'Militärtransporter', short: 'Transporter', cls: 3, enter: 14, agil: 0.42, bank: 0.55, crashVy: -4.2,
       P: { stall: 34, rot: 37, vmax: 86, thrust: 3.15, ceil: 480 } },

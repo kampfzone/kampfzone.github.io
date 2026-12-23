@@ -1707,7 +1707,7 @@ function flyStep(o, P, BP, inp, onG, agl, dt) {
   // --- Flugbahn: Auftrieb gegen Gewicht (hoch/runter) und schräger Auftrieb (Kurve; etwas enger als echt, weil die Karte klein ist)
   const n2 = (v / VS) ** 2 * flyCl(o.aoa) * GE;
   o.gam = cl(g0 + (G / vd * (n2 * Math.cos(o.lean) - Math.cos(g0)) + gu * 0.012 * Math.sin(t * 2.3) * Math.sin(t * 0.7)) * dt, -1.1, 1);
-  o.pYR += (-G / vd * n2 * Math.sin(o.lean) * (BP ? 2.1 : 1.5) / Math.max(0.5, Math.cos(o.gam)) - o.pYR) * ease(6, dt);
+  o.pYR += (-G / vd * n2 * Math.sin(o.lean) * (BP ? (BP.turnK || 2.1) : 1.5) / Math.max(0.5, Math.cos(o.gam)) - o.pYR) * ease(6, dt);
   o.yaw += o.pYR * dt;
   o.pitch = o.gam + o.aoa * Math.cos(o.lean);
   return v * Math.sin(o.gam);
