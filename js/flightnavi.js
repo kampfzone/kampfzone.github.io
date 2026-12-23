@@ -37,11 +37,24 @@
       if (rx !== null) { const [f, d] = near(rx, rz); if (f && d < 1500) return f; } }
     return near(p.x, p.z)[0];
   }
+  // Hindernisse (Hügel, Häuser, Kartenrand) auf dem Gleitpfad zählen → Landerichtung mit freiem Anflug bevorzugen
+  function obstacles(f) {
+    if (f.obs) return f.obs;
+    return f.obs = runways(f).map(r => {
+      let n = 0;
+      for (let d = 20; d <= 1200; d += 20) {
+        const x = r.tx - r.dx * d, z = r.tz - r.dz * d; let h = gy(x, z);
+        if (typeof nearBoxes === 'function') for (const b of nearBoxes(x, z, 6)) if (b.max.x > x - 4 && b.min.x < x + 4 && b.max.z > z - 4 && b.min.z < z + 4) h = Math.max(h, b.max.y);
+        if (h > r.y + 2 + d * SLOPE) n += h > r.y + 140 && d < 500 ? 20 : 1;   // Kartenrand gleich vor der Bahn: von dort geht gar nichts
+      }
+      return n;
+    });
+  }
   function chooseRw(f) {
-    const rws = runways(f), p = ride.pos, fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw);
+    const rws = runways(f), obs = obstacles(f), p = ride.pos, fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw);
     // Bahn, deren Anflug-Startpunkt (2 km davor) näher liegt; bei Gleichstand die, die zur Flugrichtung passt
     let best = null, bs = 1e12;
-    for (const r of rws) { const sx = r.tx - r.dx * 1800, sz = r.tz - r.dz * 1800; const sc = Math.hypot(p.x - sx, p.z - sz) - 300 * (fx * r.dx + fz * r.dz); if (sc < bs) { bs = sc; best = r; } }
+    for (const [k, r] of rws.entries()) { const sx = r.tx - r.dx * 1800, sz = r.tz - r.dz * 1800; const sc = Math.hypot(p.x - sx, p.z - sz) - 300 * (fx * r.dx + fz * r.dz) + Math.min(20, obs[k]) * 1500; if (sc < bs) { bs = sc; best = r; } }
     return best;
   }
 

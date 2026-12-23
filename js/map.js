@@ -2838,9 +2838,9 @@ function weltAirport(road) {
   tkSign(974.9, 11, 175, 24, 2.4, -Math.PI / 2, tkSignMat('HANGAR 1', '#ffffff', '#0d2b52', false));
   addBox(1003, 0, 262, 0.2, 6, 0.2, MAT.metal, 1, { round: 0 });
   { const sock = new THREE.Mesh(new THREE.ConeGeometry(0.5, 3, 12, 1, true), new THREE.MeshStandardMaterial({ color: 0xff6a00, roughness: 0.8, side: THREE.DoubleSide })); sock.rotation.z = Math.PI / 2 + 0.25; sock.position.set(1004.5, 5.6, 262); scene.add(sock); }
-  // Flugzeuge: drei an den Gates, eines auf dem Rollweg, eines an der Bahnschwelle, ein Privatjet vor dem Hangar
+  // Flugzeuge: drei an den Gates, zwei auf dem Rollweg (Bahn bleibt frei zum Landen), ein Privatjet vor dem Hangar
   airliner(680, 147, Math.PI / 2, 0xc8102e); airliner(760, 147, Math.PI / 2, 0x0d2b52); airliner(840, 147, Math.PI / 2, 0xffb300);
-  airliner(700, 240, 0, 0x00897b); airliner(RX0 + 36, RZ, 0, 0x6a1b9a); airliner(945, 200, Math.PI, 0x2b2b2b, 0.45);
+  airliner(700, 240, 0, 0x00897b); airliner(620, 240, 0, 0x6a1b9a); airliner(945, 200, Math.PI, 0x2b2b2b, 0.45);
   window.MAP_STREETS.push([RX0, RZ - RW / 2, RX1, RZ + RW / 2], [555, 230, 995, 250], [600, 114, 960, 226], [635.5, 6.5, 644.5, 56], [895.5, 6.5, 904.5, 56], [635.5, 50, 904.5, 62]);
   (window.MAP_POIS = window.MAP_POIS || []).push({ x: 770, z: 90, t: '✈' }, { x: 935, z: 75, t: '🗼' });
   // Fliegbare Kleinflugzeuge: drei auf dem Vorfeld (Nase zum Rollweg), eines startbereit am Ostende der Bahn (Start nach Westen)

@@ -12,7 +12,7 @@
   const DATA = {
     welt: [
       { id: 'w_fh', name: 'Flughafen Kampfzone', a: [530, 300], b: [1015, 300], w: 45, big: 1, asph: 1, ex: 1, load: [600, 198],
-        planes: [{ c: 'p4', x: 640, z: 312, yaw: 0 }, { c: 'p2', x: 900, z: 288, yaw: Math.PI }] },
+        planes: [{ c: 'p4', x: 575, z: 312, yaw: 0 }, { c: 'p2', x: 900, z: 288, yaw: Math.PI }] },
       { id: 'w_mil', name: 'Frachtbasis (Militärflugplatz)', a: [1605, 300], b: [1605, -300], w: 40, big: 1, asph: 1, ex: 1, load: [1560, 120],
         planes: [{ c: 'p4', x: 1605, z: 190, yaw: Math.PI / 2 }, { c: 'p2', x: 1605, z: -250, yaw: -Math.PI / 2 }] },
       { id: 'w_sued', name: 'Flugfeld Südwiese', a: [565, 620], b: [875, 620], w: 26, side: 1, planes: 2 },

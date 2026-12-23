@@ -1416,7 +1416,7 @@ function planeThrottle(cur, thr, dt) {
 /* ---------- Weiche Flugsteuerung: Ruder, Rollen und Drehen bauen sich sanft auf und klingen sanft ab, bei jeder Bildrate gleich ----------
    pE = Höhenruder (-1…1), pLR = Rollgeschwindigkeit, pYR = Drehgeschwindigkeit, pTd = gerade aufgesetzt (Ziehen hebt nicht sofort wieder ab),
    pLvl = Ausrichten (Jet), camDist = Kameraabstand, camFree = freier Blick (Jet) */
-function flySmoothReset() { ride.pE = 0; ride.pLR = 0; ride.pYR = 0; ride.pTd = false; ride.pLvl = 0; ride.camDist = undefined; ride.camFree = 0; }
+function flySmoothReset() { ride.pE = 0; ride.pLR = 0; ride.pYR = 0; ride.pTd = false; ride.pLvl = 0; ride.camDist = undefined; ride.camFree = 0; ride.gam = 0; ride.gref = 0; ride.aoa = 0; ride.eng = 0; ride.flp = 0; ride.stT = 0; ride.stN = 0; }
 const ease = (k, dt) => 1 - Math.exp(-k * dt);
 // Querlage zum Ziel: gedämpfte Feder (schwingt nicht über), exakt gerechnet → unabhängig von der Bildrate
 function leanTo(target, w, dt) {
@@ -1644,6 +1644,74 @@ function groundPitch(pull, v, rot, rate, max, down, dt) {
   ride.pitch = p + Math.min(ride.pE * rate * dt, Math.max(0, max - p) * ease(4, dt)) - p * (1 - Math.max(0, ride.pE)) * ease(down, dt);
   return v > rot && !ride.pTd && ride.pitch > 0 ? v * Math.sin(ride.pitch) * Math.min(1, Math.max(0, ride.pE) * 2) : 0;
 }
+/* ---------- Flugphysik der Propeller-/Passagierflugzeuge: Auftrieb, Widerstand, Schub und Gewicht ----------
+   Die Nase zeigt nicht mehr automatisch dahin, wohin das Flugzeug fliegt: Flugbahn (gam) und Nase (pitch) unterscheiden sich um den Anstellwinkel (aoa).
+   - Auftrieb wächst mit Tempo² und Anstellwinkel, über ~14° reißt die Strömung ab (Flügel kippt, Nase fällt, loslassen = fängt sich)
+   - Kurve entsteht aus dem schrägen Auftrieb: steile Kurve kostet Höhe und Tempo, zum Halten muss man ziehen
+   - Loslassen hält die Flugbahn (Trimmung), aber nur so steil, wie der Schub reicht; ohne Gas gleitet es mit sicherem Tempo
+   - Bodeneffekt, Landeklappen, Triebwerke mit Hochlaufzeit, leichte Böen. Rechnet in kleinen Schritten → bei jeder Bildrate gleich */
+const FLY_AS = 0.24;   // Anstellwinkel beim Strömungsabriss (~14°)
+const flyCl = a => Math.max(-0.6, a <= FLY_AS ? 0.15 + 0.85 * a / FLY_AS : Math.max(0.5, 1 - (a - FLY_AS) * 9));   // Anteil vom größten Auftrieb
+const flyAoA = c => (c - 0.15) / 0.85 * FLY_AS;
+function flyStep(o, P, BP, inp, onG, agl, dt) {
+  const AG = BP ? BP.agil : 1, G = 9.81, cl = (x, a, b) => Math.max(a, Math.min(b, x)), { thr, steer, pull } = inp;
+  let v = o.planeV || 0; const vd = Math.max(v, 12);
+  o.eng = (o.eng || 0) + ((o.thrl || 0) - (o.eng || 0)) * ease(BP ? 1.1 : 4, dt);   // Triebwerk läuft erst hoch
+  o.flp = (o.flp || 0) + ((!onG && v < P.stall * 1.8 && o.thrl < 0.45 ? 1 : 0) - (o.flp || 0)) * ease(0.8, dt);   // Landeklappen fahren von selbst aus
+  const VS = P.stall * 0.85 * (1 - 0.05 * o.flp);   // Abrisstempo im Geradeausflug
+  const GE = 1 + 0.08 * Math.max(0, 1 - agl / 8);   // Bodeneffekt: Luftpolster kurz über der Bahn
+  const a0 = o.aoa || 0, n = (v / VS) ** 2 * flyCl(a0) * GE;   // n = Auftrieb in g
+  const drag = v * v * P.thrust / (P.vmax * P.vmax) + (onG ? 0 : 0.2 * n * n * (1.5 * VS / vd) ** 2 / GE + 0.25 * o.flp + Math.max(0, a0 - FLY_AS) * 14);
+  const push = o.eng * P.thrust * (BP ? 1.25 - 0.25 * v / P.vmax : 1.1 - 0.1 * v / P.vmax);
+  v += (push - drag - G * Math.sin(o.gam || 0) - (onG && v > 0.05 ? 0.5 : 0)) * dt;
+  if (onG && thr < 0) v -= 6.5 * dt;   // Radbremse
+  v = o.planeV = Math.max(0, v);
+  if (onG) {   // Rollen: Bugrad lenkt (schnell = weniger), Ziehen hebt die Nase, der Flügel hebt das Flugzeug dann selbst ab
+    if (o.pTd && o.pE < 0.05 && (pull <= 0 || o.thrl > 0.6)) o.pTd = false;   // nach der Landung: erst loslassen (oder durchstarten), dann wieder abheben
+    o.pE += ((o.pTd ? 0 : Math.max(0, pull)) - o.pE) * ease(4, dt);
+    o.pYR += (steer * 0.7 * Math.min(1, v / 4) * Math.max(0.16, 1 - v / 32) - o.pYR) * ease(BP ? 4 : 7, dt); o.yaw += o.pYR * dt;
+    leanTo(0, 6 * Math.sqrt(AG), dt);
+    const want = v > P.rot * 0.85 ? 0.17 * o.pE : 0, p = o.pitch || 0;
+    o.pitch = p + (want - p) * ease(want > p ? 1.9 * Math.sqrt(AG) : 1.5, dt); o.aoa = o.pitch;
+    if (n > 1 && o.pE > 0.2 && !o.pTd) o.gam = (o.gam || 0) + G / vd * (n - 1) * dt; else o.gam = 0;
+    o.gref = o.gam; o.stN = 0;
+    return v * Math.sin(o.gam);
+  }
+  // --- Querruder: Rollrate baut sich auf; loslassen richtet nur langsam wieder auf
+  const auth = Math.min(1, v / (P.stall * 1.1)), B = BP ? BP.bank + 0.05 : 1.05, L = o.lean || 0;
+  const want = steer ? cl((-steer * B - L) * 2.4, -1.15 * Math.sqrt(AG), 1.15 * Math.sqrt(AG)) * auth : -L * (Math.abs(L) < 0.14 ? 0.9 : 0.3);
+  o.pLR += (want - o.pLR) * ease(5 * Math.sqrt(AG), dt);
+  // --- Höhenruder
+  o.pE += (pull - o.pE) * ease(6 * Math.sqrt(AG), dt);
+  const g0 = o.gam || 0, room = P.ceil - o.pos.y;
+  let pE = o.pE * (o.pE > 0 ? cl(((agl < 10 && o.thrl < 0.35 ? 0.01 : BP ? 0.38 : 0.5) - g0) / (agl < 10 && o.thrl < 0.35 ? 0.08 : 0.25), 0, 1) * cl(room / 40, 0, 1) : cl((g0 + 0.65) / 0.25, 0, 1));
+  if (Math.abs(pull) > 0.05) o.gref = g0; else o.gref = (o.gref || 0) * Math.exp(-(Math.abs(o.gref || 0) < 0.06 ? 0.8 : 0.1) * dt);
+  let ref = Math.min(o.gref, (push - drag) / G + cl((v - 1.5 * VS) * 0.03, -0.25, 0.3), room * 0.01);   // nur so steil, wie Schub und Tempo reichen
+  ref = Math.max(ref, -0.4);
+  if (agl < 6 && o.thrl < 0.3 && pull >= 0) ref = Math.max(ref, -(1.1 + agl * 0.4) / vd);   // kurz vor dem Aufsetzen leicht abfangen
+  const comp = Math.min(1 / Math.max(0.3, Math.cos(L)), 1.35);   // Trimmung gleicht flache Kurven aus, steile nicht
+  const need = (Math.cos(g0) + cl((ref - g0) * 1.4 * vd / G, -0.5, g0 < -0.15 ? 1.2 : 0.6)) * comp + (pE > 0 ? pE * (BP ? 0.55 : 1.1) : pE * 1.1);
+  const slow = v < VS * 1.13 && agl > 12;   // nur wer langsam ist UND weiter zieht, reißt die Strömung ab
+  let c = Math.min(need * (VS / vd) ** 2, 0.86 + Math.max(0, pE) * (slow ? 0.34 : 0.08));
+  if (o.stN > 0) { o.stN -= dt; c = Math.min(c, 0.62); }   // Nase ist gefallen: erst wieder Fahrt holen
+  o.aoa = a0 + (cl(flyAoA(c), -0.13, 0.3) - a0) * ease(BP ? 3 : 5, dt);
+  if (o.aoa > FLY_AS) {   // Strömungsabriss: ein Flügel kippt weg, nach kurzer Zeit fällt die Nase
+    if (!o.stT) o.stS = Math.random() < 0.5 ? -1 : 1;
+    o.stT = (o.stT || 0) + dt; o.pLR += o.stS * 1.5 * AG * dt;
+    if (o.stT > 0.7) { o.stN = 0.8; o.stT = 0; }
+  } else if (o.aoa < FLY_AS * 0.9) o.stT = 0;
+  // --- leichte Böen (weiter oben, große Flugzeuge weniger)
+  o.gst = (o.gst || 0) + dt; const t = o.gst, gu = cl((agl - 25) / 60, 0, 1) * (BP ? 0.5 : 1);
+  o.pLR += gu * 0.16 * (Math.sin(t * 1.7) * Math.sin(t * 0.43) + 0.5 * Math.sin(t * 3.1 + 1)) * dt;
+  o.lean = cl(L + o.pLR * dt, -1.3, 1.3);
+  // --- Flugbahn: Auftrieb gegen Gewicht (hoch/runter) und schräger Auftrieb (Kurve; etwas enger als echt, weil die Karte klein ist)
+  const n2 = (v / VS) ** 2 * flyCl(o.aoa) * GE;
+  o.gam = cl(g0 + (G / vd * (n2 * Math.cos(o.lean) - Math.cos(g0)) + gu * 0.012 * Math.sin(t * 2.3) * Math.sin(t * 0.7)) * dt, -1.1, 1);
+  o.pYR += (-G / vd * n2 * Math.sin(o.lean) * (BP ? 2.1 : 1.5) / Math.max(0.5, Math.cos(o.gam)) - o.pYR) * ease(6, dt);
+  o.yaw += o.pYR * dt;
+  o.pitch = o.gam + o.aoa * Math.cos(o.lean);
+  return v * Math.sin(o.gam);
+}
 function planeRide(dt) {
   const jet = ride.ctype === 'jet', BP = !jet && window.BIGPLANE && BIGPLANE[ride.ctype], K = jet ? JET_K : BP ? BP.K : VK.plane, P = jet ? JET : BP ? BP.P : PLANE, AG = BP ? BP.agil : 1;
   let thr = (keys.KeyW || keys.Gas ? 1 : 0) - (keys.KeyS ? 1 : 0), steer = (keys.KeyA ? 1 : 0) - (keys.KeyD ? 1 : 0);
@@ -1653,38 +1721,11 @@ function planeRide(dt) {
   const gh = groundH(ride.pos.x, ride.pos.z, ride.pos.y), alt = ride.pos.y - gh, onG = alt < 0.05;
   // Gas nur, solange W gedrückt ist (loslassen = Schub geht zurück), am Boden mit S bremsen
   ride.thrl = planeThrottle(ride.thrl || 0, thr, dt);
-  let v = ride.planeV || 0;
-  const pitch0 = ride.pitch || 0, yaw0 = ride.yaw; let vyG = 0;
-  const flaps = (0.35 - Math.min(0.35, ride.thrl)) * (jet ? 0.04 : 0.06) * v;   // wenig Gas: Landeklappen → langsamer anfliegen (~95 km/h)
-  const ab = jet && ride.thrl > 0.97, T = P.thrust * (ab ? 1.6 : 1), VM = P.vmax * (ab ? 1.35 : 1);   // Jet: Vollgas = Nachbrenner (~560 km/h)
-  v += (ride.thrl * T - v * v * (T / (VM * VM)) - flaps - 9.81 * Math.sin(pitch0) - (onG ? 0.6 : 0)) * dt;
-  if (onG && thr < 0) v -= (jet ? 14 : 8) * dt;   // Radbremse
-  v = Math.max(0, v);
-  const lift = Math.min(1.3, (v / P.stall) ** 2);
-  if (onG) {
-    // Rollen: Bugrad lenkt, Nase hoch erst ab Abhebetempo
-    ride.pYR += (steer * 0.7 * Math.min(1, v / 4) * Math.max(0.25, 1 - v / 40) - ride.pYR) * ease(8, dt); ride.yaw += ride.pYR * dt;
-    vyG = groundPitch(pull, v, P.rot, 0.6 * AG, 0.14, 2.6 * Math.sqrt(AG), dt);
-    leanTo(0, 6 * Math.sqrt(AG), dt);
-  } else {
-    // In der Luft: Querlage → Kurve, Höhenruder → Nase hoch/runter (wirkt erst mit Fahrt), ohne Eingabe langsam waagerecht
-    // AG = Wendigkeit: Kleinflugzeug 1, Kranich und Albatros träger. Ruder kommen und gehen weich, die Endwerte sind wie früher
-    const auth = Math.min(1, v / (BP ? 30 : 20));
-    leanTo(-steer * (BP ? BP.bank : 1.05), (steer ? 5.8 : 4.6) * AG, dt);   // bis ~60° Querlage; loslassen = ruhig zurück in die Waagerechte
-    ride.pE += (pull - ride.pE) * ease(7 * Math.pow(AG, 0.7), dt);
-    const bank = Math.sin(ride.lean), pullT = Math.max(0, ride.pE) * Math.abs(bank);   // Ziehen in der Querlage = noch engere Kurve
-    ride.pYR += (-bank * (0.62 + 6 / Math.max(v, 15) + pullT * 0.45) * auth * AG - ride.pYR) * ease(12, dt);   // Wendekreis bei 145 km/h ≈ 60 m
-    ride.yaw += ride.pYR * dt;
-    let dp = ride.pE * 0.6 * AG * auth * Math.cos(ride.lean) * dt;   // in Schräglage zieht das Höhenruder eher in die Kurve als nach oben
-    dp += (-0.13 * (1 - ride.thrl) - pitch0) * (1 - Math.min(1, Math.abs(ride.pE))) * ease(0.7, dt);   // loslassen: waagerecht, mit wenig Gas sanfter Gleitflug
-    if (lift < 0.85) dp += (-0.45 - pitch0) * ease((0.85 - lift) * 2.2, dt);   // Strömungsabriss: Nase fällt
-    const lim = ease(4, dt);   // kurz vor der größten Neigung sanft auslaufen statt anschlagen
-    ride.pitch = pitch0 + Math.max((-0.6 - pitch0) * lim, Math.min((0.45 - pitch0) * lim, dp));
-  }
-  // Bewegung entlang der Nase; zu wenig Auftrieb = zusätzliches Sinken
-  const fx = Math.cos(ride.yaw), fz = -Math.sin(ride.yaw), cp = Math.cos(ride.pitch);
-  let vy = onG ? vyG : v * Math.sin(ride.pitch) - (1 - Math.min(1, lift)) * 9;
-  if (ride.pos.y > P.ceil && vy > 0) vy = 0;
+  const yaw0 = ride.yaw, ab = false, steps = Math.max(1, Math.ceil(dt / 0.017));
+  let vy = 0; for (let k = 0; k < steps; k++) vy = flyStep(ride, P, BP, { thr, steer, pull }, onG, Math.max(0, alt), dt / steps);
+  let v = ride.planeV;
+  if (!onG && ride.aoa > FLY_AS * 0.93) me.shake = Math.max(me.shake, 0.16);   // Schütteln kurz vor und im Strömungsabriss
+  const slip = onG ? 0 : -ride.pYR * 0.12, fx = Math.cos(ride.yaw + slip), fz = -Math.sin(ride.yaw + slip), cp = Math.cos(ride.gam);   // in der Kurve schiebt das Flugzeug etwas nach außen
   ride.vel.set(fx * v * cp, vy, fz * v * cp);
   const vyBefore = vy;
   moveBody(ride, ride.vel.x * dt, vy * dt, ride.vel.z * dt);
@@ -1708,7 +1749,7 @@ function planeRide(dt) {
   if (ride.blocked && onG && v > 3) { v = 3; if (!ride.bumpMsg || performance.now() - ride.bumpMsg > 2500) { ride.bumpMsg = performance.now(); sndThud(0.4); showMsg('Hindernis im Weg – zurück (S) oder drumherum lenken'); } }
   if (!onG && nowOnG) {
     if (vyBefore < (jet ? -8 : BP ? BP.crashVy : -6) || Math.abs(ride.lean) > (BP ? 0.4 : 0.5) || ride.pitch < -0.25) crash = true;
-    else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pE = 0; ride.pTd = true; }   // Nase senkt sich danach sanft (groundPitch)
+    else { sndThud(0.35); showMsg(v > 15 ? '✈ Gelandet – S zum Bremsen' : '✈ Gelandet'); ride.pE = 0; ride.pTd = true; ride.gam = 0; if (vyBefore < -1.5) me.shake = Math.max(me.shake, Math.min(0.6, -vyBefore * 0.12)); }   // Nase senkt sich danach sanft (groundPitch)
   }
   if (crash) {
     sndThud(1); me.shake = Math.max(me.shake, 1);
