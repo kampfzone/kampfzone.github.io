@@ -333,9 +333,9 @@
       if (kn) {
         c.farT = d > 165 ? (c.farT || 0) + dt : 0;
         if (!c.bestT || d < (c.best || 1e9) - 4) { c.best = d; c.bestT = now; }
-        if ((c.farT > 1 || (d > 70 && now - c.bestT > 7000)) && now > (c.backT || 0) && hidden(c.x, c.z)) { c.backT = now + 1200; comeBack(c, P, pSp); continue; }
+        if ((c.farT > 1 || (d > 40 && now - c.bestT > 7000)) && now > (c.backT || 0) && hidden(c.x, c.z)) { c.backT = now + 1200; comeBack(c, P, pSp); continue; }
       }
-      const [tx, tz] = steerTarget(c, G, g);
+      const [tx, tz] = kn && d > 30 && now - c.bestT > 3500 ? [P.x, P.z] : steerTarget(c, G, g);   // kommt auf der Straße nicht näher: direkt
       const want = Math.atan2(-(tz - c.z), tx - c.x);
       let dy = want - c.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       c.yaw += Math.max(-1, Math.min(1, dy * 3)) * 2.7 * dt;
@@ -347,15 +347,18 @@
       for (const o of chase.cars) if (o !== c) {   // Wagen fahren nicht ineinander
         const ox = c.x - o.x, oz = c.z - o.z, q = Math.hypot(ox, oz); if (q < 4 && q > 0.01) { c.x += ox / q * (4 - q) * 0.5; c.z += oz / q * (4 - q) * 0.5; }
       }
+      const hit2 = window.KZ_SOLID ? KZ_SOLID.push(c) : 0;   // nicht durch Fahrzeuge fahren (solid.js)
+      if (hit2 === 1) c.sp *= 1 - Math.min(0.9, dt * 3);
       // Rammen: Stoß + Schaden nach Tempo-Unterschied (Auto: schiebt es weg; zu Fuß: überfahren)
-      if (d < 3.4 && Math.abs(P.y - c.v.root.position.y) < 3 && now - c.ramT > 900 && now - ramAll > 900 && c.sp > 5) {
+      if ((d < 3.4 || hit2 === 2) && Math.abs(P.y - c.v.root.position.y) < 3 && now - c.ramT > 900 && now - ramAll > (riding() ? 1400 : 900) && c.sp > 5) {
         c.ramT = ramAll = now;
-        const rel = riding() ? Math.max(5, Math.min(25, c.sp - pSp * 0.8)) : Math.min(22, c.sp), nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(3 + rel * (riding() ? 0.3 : 0.8));
+        const rel = riding() ? Math.max(5, Math.min(25, c.sp - pSp * 0.8)) : Math.min(22, c.sp), nx = dx / (d || 1), nz = dz / (d || 1), hit = Math.round(2 + rel * (riding() ? 0.25 : 0.85));
         if (riding()) { ride.vel.x += nx * rel * 0.5; ride.vel.z += nz * rel * 0.5; ride.speed *= 0.8; }
         applyDamage(myId, hit, chase.cops[0] || 'police', typeof CAR_W !== 'undefined' ? CAR_W : 0, false);
         me.shake = Math.max(me.shake || 0, 0.5); sndThud(1); c.sp *= 0.6;
         showMsg('💥 Die Polizei rammt dich!');
       }
+      if (hit2 === 2) c.sp = Math.min(c.sp, pSp + 3);
       c.v.root.position.set(c.x, groundH(c.x, c.z), c.z);
       c.v.root.rotation.y = c.yaw;
       for (const s of c.v.spinners || []) s.rotation.z -= c.sp * dt * 2.5;
